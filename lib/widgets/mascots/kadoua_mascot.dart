@@ -21,11 +21,14 @@ enum KadouaSize {
 class KadouaMascot extends StatefulWidget {
   final KadouaMood mood;
   final KadouaSize size;
+  // true seulement pendant que la voix parle : anime la bouche.
+  final bool talking;
 
   const KadouaMascot({
     super.key,
     this.mood = KadouaMood.speaking,
     this.size = KadouaSize.md,
+    this.talking = false,
   });
 
   @override
@@ -48,8 +51,8 @@ class _KadouaMascotState extends State<KadouaMascot>
         vsync: this, duration: const Duration(milliseconds: 2800))
       ..repeat(reverse: true);
     _speakCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 320))
-      ..repeat(reverse: true);
+        vsync: this, duration: const Duration(milliseconds: 320));
+    _syncSpeak();
     _blinkCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 3400))
       ..repeat();
@@ -77,6 +80,22 @@ class _KadouaMascotState extends State<KadouaMascot>
   }
 
   @override
+  void didUpdateWidget(covariant KadouaMascot old) {
+    super.didUpdateWidget(old);
+    if (old.talking != widget.talking) _syncSpeak();
+  }
+
+  // La bouche ne bouge que pendant que la voix (TTS / audio) parle vraiment.
+  void _syncSpeak() {
+    if (widget.talking) {
+      if (!_speakCtrl.isAnimating) _speakCtrl.repeat(reverse: true);
+    } else {
+      _speakCtrl.stop();
+      _speakCtrl.value = 0;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: Listenable.merge(
@@ -99,7 +118,7 @@ class _KadouaMascotState extends State<KadouaMascot>
             child: CustomPaint(
               painter: _KadouaPainter(
                 mood: widget.mood,
-                mouthOpen: widget.mood == KadouaMood.speaking
+                mouthOpen: widget.mood == KadouaMood.speaking && widget.talking
                     ? _speakCtrl.value
                     : 0.0,
                 blink: _blinkAnim.value,

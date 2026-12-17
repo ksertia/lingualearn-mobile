@@ -16,7 +16,6 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/instance_manager.dart';
 import 'package:get/route_manager.dart';
 import 'package:get/state_manager.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -244,7 +243,7 @@ class ProfilePageState extends State<ProfilePage>
                     ],
                     title: MyText.titleLarge(
                       "user_profile".tr(),
-                      style: GoogleFonts.lato(
+                      style: TextStyle(
                           fontWeight: FontWeight.w400,
                           fontSize: 18,
                           color: contentTheme.k00374A),

@@ -20,7 +20,9 @@ enum AudioMascotSize {
 class AwaMascot extends StatefulWidget {
   final AudioMascotMood mood;
   final AudioMascotSize size;
-  const AwaMascot({super.key, this.mood = AudioMascotMood.idle, this.size = AudioMascotSize.md});
+  // true seulement pendant que la voix parle : anime la bouche.
+  final bool talking;
+  const AwaMascot({super.key, this.mood = AudioMascotMood.idle, this.size = AudioMascotSize.md, this.talking = false});
   @override
   State<AwaMascot> createState() => _AwaMascotState();
 }
@@ -37,8 +39,8 @@ class _AwaMascotState extends State<AwaMascot> with TickerProviderStateMixin {
     super.initState();
     _floatCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 2800))
       ..repeat(reverse: true);
-    _speakCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 280))
-      ..repeat(reverse: true);
+    _speakCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 280));
+    _syncSpeak();
     _blinkCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 3600))
       ..repeat();
     _blinkAnim = TweenSequence<double>([
@@ -60,13 +62,29 @@ class _AwaMascotState extends State<AwaMascot> with TickerProviderStateMixin {
   }
 
   @override
+  void didUpdateWidget(covariant AwaMascot old) {
+    super.didUpdateWidget(old);
+    if (old.talking != widget.talking) _syncSpeak();
+  }
+
+  // La bouche ne bouge que pendant que la voix (TTS / audio) parle vraiment.
+  void _syncSpeak() {
+    if (widget.talking) {
+      if (!_speakCtrl.isAnimating) _speakCtrl.repeat(reverse: true);
+    } else {
+      _speakCtrl.stop();
+      _speakCtrl.value = 0;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: Listenable.merge([_floatCtrl, _speakCtrl, _blinkCtrl, _sadCtrl]),
       builder: (_, __) {
         final floatY = -5.0 + Curves.easeInOut.transform(_floatCtrl.value) * 10.0;
         final mouthOpen = widget.mood == AudioMascotMood.speaking
-            ? _speakCtrl.value
+            ? (widget.talking ? _speakCtrl.value : 0.0)
             : (widget.mood == AudioMascotMood.happy ? 0.45 : 0.0);
         final sadSway = widget.mood == AudioMascotMood.sad
             ? math.sin(_sadCtrl.value * math.pi * 2) * 2.5
@@ -302,7 +320,9 @@ class _AwaPainter extends CustomPainter {
 class TigaMascot extends StatefulWidget {
   final AudioMascotMood mood;
   final AudioMascotSize size;
-  const TigaMascot({super.key, this.mood = AudioMascotMood.idle, this.size = AudioMascotSize.md});
+  // true seulement pendant que la voix parle : anime la bouche.
+  final bool talking;
+  const TigaMascot({super.key, this.mood = AudioMascotMood.idle, this.size = AudioMascotSize.md, this.talking = false});
   @override
   State<TigaMascot> createState() => _TigaMascotState();
 }
@@ -319,8 +339,8 @@ class _TigaMascotState extends State<TigaMascot> with TickerProviderStateMixin {
     super.initState();
     _floatCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 3000))
       ..repeat(reverse: true);
-    _speakCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 280))
-      ..repeat(reverse: true);
+    _speakCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 280));
+    _syncSpeak();
     _blinkCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 3800))
       ..repeat();
     _blinkAnim = TweenSequence<double>([
@@ -342,12 +362,30 @@ class _TigaMascotState extends State<TigaMascot> with TickerProviderStateMixin {
   }
 
   @override
+  void didUpdateWidget(covariant TigaMascot old) {
+    super.didUpdateWidget(old);
+    if (old.talking != widget.talking) _syncSpeak();
+  }
+
+  // La bouche ne bouge que pendant que la voix (TTS / audio) parle vraiment.
+  void _syncSpeak() {
+    if (widget.talking) {
+      if (!_speakCtrl.isAnimating) _speakCtrl.repeat(reverse: true);
+    } else {
+      _speakCtrl.stop();
+      _speakCtrl.value = 0;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: Listenable.merge([_floatCtrl, _speakCtrl, _blinkCtrl, _thinkCtrl]),
       builder: (_, __) {
         final floatY = -5.0 + Curves.easeInOut.transform(_floatCtrl.value) * 10.0;
-        final mouthOpen = widget.mood == AudioMascotMood.speaking ? _speakCtrl.value : 0.0;
+        final mouthOpen = widget.mood == AudioMascotMood.speaking && widget.talking
+            ? _speakCtrl.value
+            : 0.0;
         final tilt = widget.mood == AudioMascotMood.thinking ? _thinkCtrl.value * 0.05 : 0.0;
         final sadSway = widget.mood == AudioMascotMood.sad
             ? math.sin(_thinkCtrl.value * math.pi * 2) * 2.5

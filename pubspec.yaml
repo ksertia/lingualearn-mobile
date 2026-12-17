@@ -46,8 +46,7 @@ dependencies:
   share_plus: ^7.2.2
   get: ^4.6.5
   image_picker: ^1.0.0
-  lucide_icons: ^0.257.0
-  google_fonts: ^6.0.0
+  lucide_icons_flutter: ^4.0.5
   flutter_native_splash: ^2.4.0
   flutter_screenutil: ^5.9.3
   dio: ^5.5.0+1

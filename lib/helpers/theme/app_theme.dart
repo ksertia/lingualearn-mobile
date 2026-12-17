@@ -4,7 +4,6 @@
 * */
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:tibi/helpers/theme/custom_theme.dart';
 import 'package:tibi/helpers/theme/theme_type.dart';
 import 'package:tibi/helpers/my_widgets/my_text_style.dart';
@@ -231,7 +230,6 @@ class AppTheme {
   }
 
   static initTextStyle() {
-    MyTextStyle.changeFontFamily(GoogleFonts.poppins);
     MyTextStyle.changeDefaultFontWeight({
       100: FontWeight.w100,
       200: FontWeight.w200,
@@ -295,8 +293,8 @@ class AppTheme {
     cardTheme: CardThemeData(color: Color(0xfff0f0f0)),
     cardColor: Color(0xfff0f0f0),
 
-    textTheme: TextTheme(
-            titleLarge: GoogleFonts.poppins(), bodyLarge: GoogleFonts.poppins())
+    textTheme: ThemeData.light()
+        .textTheme
         .apply(decoration: TextDecoration.none),
     primaryTextTheme: ThemeData.light()
         .primaryTextTheme

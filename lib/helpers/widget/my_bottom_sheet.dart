@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get_core/src/get_main.dart';
 import 'package:get/get_navigation/src/extension_navigation.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class MyBottomSheet {
   /// Creates a bottom bar widget typically used for success messages or confirmations.
@@ -38,7 +37,7 @@ class MyBottomSheet {
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.lato(
+                style: TextStyle(
                     fontSize: 18.sp,
                     color: AdminTheme.theme.contentTheme.k545454,
                     fontWeight: FontWeight.w600),
@@ -60,7 +59,7 @@ class MyBottomSheet {
             elevation: 5,
             child: Text(
               'Close',
-              style: GoogleFonts.lato(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
                 color: AdminTheme.theme.contentTheme.primary,

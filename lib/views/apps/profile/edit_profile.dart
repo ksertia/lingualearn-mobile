@@ -22,9 +22,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get_instance/get_instance.dart';
 import 'package:get/route_manager.dart';
 import 'package:get/state_manager.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../ui/apploader.dart';
 
 class ProfileDetails extends StatefulWidget {
@@ -204,8 +203,7 @@ class ProfileDetailsState extends State<ProfileDetails>
                                                                   MyText.titleSmall(
                                                                       "profile_photo"
                                                                           .tr(),
-                                                                      style: GoogleFonts
-                                                                          .poppins(
+                                                                      style: TextStyle(
                                                                         fontSize:
                                                                             18.sp,
                                                                         fontWeight:
@@ -266,7 +264,7 @@ class ProfileDetailsState extends State<ProfileDetails>
                                                                             "gallery"
                                                                                 .tr(),
                                                                             style:
-                                                                                GoogleFonts.poppins(
+                                                                                TextStyle(
                                                                               fontSize: 12.sp,
                                                                               fontWeight: FontWeight.w500,
                                                                               color: contentTheme.k0090C0,
@@ -315,7 +313,7 @@ class ProfileDetailsState extends State<ProfileDetails>
                                                                             "avatar"
                                                                                 .tr(),
                                                                             style:
-                                                                                GoogleFonts.poppins(
+                                                                                TextStyle(
                                                                               fontSize: 12.sp,
                                                                               fontWeight: FontWeight.w500,
                                                                               color: contentTheme.k0090C0,
@@ -361,7 +359,7 @@ class ProfileDetailsState extends State<ProfileDetails>
                                                                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                                                                         children: [
                                                                                           MyText.titleSmall("choose_color".tr(),
-                                                                                              style: GoogleFonts.poppins(
+                                                                                              style: TextStyle(
                                                                                                 fontSize: 18.sp,
                                                                                                 fontWeight: FontWeight.w600,
                                                                                                 color: contentTheme.k1E1E1E,
@@ -383,7 +381,7 @@ class ProfileDetailsState extends State<ProfileDetails>
                                                                                           child: Center(
                                                                                             child: MyText.titleSmall(
                                                                                               "close".tr(),
-                                                                                              style: GoogleFonts.lato(
+                                                                                              style: TextStyle(
                                                                                                 fontSize: 16.sp,
                                                                                                 fontWeight: FontWeight.w500,
                                                                                                 color: contentTheme.k0090C0,
@@ -427,7 +425,7 @@ class ProfileDetailsState extends State<ProfileDetails>
                                                                             "color"
                                                                                 .tr(),
                                                                             style:
-                                                                                GoogleFonts.poppins(
+                                                                                TextStyle(
                                                                               fontSize: 12.sp,
                                                                               fontWeight: FontWeight.w500,
                                                                               color: contentTheme.k0090C0,
@@ -461,8 +459,7 @@ class ProfileDetailsState extends State<ProfileDetails>
                                                                         .titleSmall(
                                                                       "close"
                                                                           .tr(),
-                                                                      style: GoogleFonts
-                                                                          .lato(
+                                                                      style: TextStyle(
                                                                         fontSize:
                                                                             16.sp,
                                                                         fontWeight:
@@ -1261,7 +1258,7 @@ class ProfileDetailsState extends State<ProfileDetails>
                                                                           "profile_updated_successfully"
                                                                               .tr(),
                                                                           style:
-                                                                              GoogleFonts.lato(
+                                                                              TextStyle(
                                                                             fontSize:
                                                                                 18.sp,
                                                                             fontWeight:
@@ -1294,7 +1291,7 @@ class ProfileDetailsState extends State<ProfileDetails>
                                                                             child:
                                                                                 MyText.titleSmall(
                                                                               "close".tr(),
-                                                                              style: GoogleFonts.lato(
+                                                                              style: TextStyle(
                                                                                 fontSize: 16.sp,
                                                                                 fontWeight: FontWeight.w500,
                                                                                 color: contentTheme.k0090C0,
@@ -1377,7 +1374,7 @@ class ProfileDetailsState extends State<ProfileDetails>
                                                             TextAlign.center,
                                                         "are_you_sure_delete_account"
                                                             .tr(),
-                                                        style: GoogleFonts.lato(
+                                                        style: TextStyle(
                                                           fontSize: 18.sp,
                                                           fontWeight:
                                                               FontWeight.w600,
@@ -1406,8 +1403,7 @@ class ProfileDetailsState extends State<ProfileDetails>
                                                                 child: Center(
                                                                   child: MyText.titleSmall(
                                                                       "no".tr(),
-                                                                      style: GoogleFonts
-                                                                          .lato(
+                                                                      style: TextStyle(
                                                                         fontSize:
                                                                             16.sp,
                                                                         fontWeight:
@@ -1439,8 +1435,7 @@ class ProfileDetailsState extends State<ProfileDetails>
                                                                   child: MyText.titleSmall(
                                                                       "yes"
                                                                           .tr(),
-                                                                      style: GoogleFonts
-                                                                          .lato(
+                                                                      style: TextStyle(
                                                                         fontSize:
                                                                             16.sp,
                                                                         fontWeight:

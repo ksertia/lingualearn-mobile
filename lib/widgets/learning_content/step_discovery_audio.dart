@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:confetti/confetti.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:animated_text_kit/animated_text_kit.dart';
 import 'dart:math';
@@ -143,7 +142,7 @@ class _GameScreenAudioState extends State<GameScreenAudio> {
                 animatedTexts: [
                   TypewriterAnimatedText(
                     mascotText,
-                    textStyle: GoogleFonts.fredoka(
+                    textStyle: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
                       color: Colors.black,
@@ -229,7 +228,7 @@ class _GameScreenAudioState extends State<GameScreenAudio> {
           const SizedBox(height: 10),
           Text(
             currentTarget!,
-            style: GoogleFonts.fredoka(
+            style: TextStyle(
               fontSize: 35,
               fontWeight: FontWeight.w900,
               color: Colors.black,
@@ -269,7 +268,7 @@ class _GameScreenAudioState extends State<GameScreenAudio> {
       child: Text(
         feedbackEmoji,
         key: ValueKey(feedbackEmoji),
-        style: GoogleFonts.fredoka(fontSize: 26, fontWeight: FontWeight.bold),
+        style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
       ),
     );
   }

@@ -20,8 +20,11 @@ import 'package:tibi/views/apps/home/screens/standard_session_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tibi/widgets/bottom_bar/navigation_provider.dart';
+import 'package:tibi/widgets/mascots/zaki_mascot.dart';
 import '../../../../controller/apps/settings/settings_controller.dart';
 import '../../../../controller/apps/notifications/notification_controller.dart';
 
@@ -54,6 +57,7 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
     with SingleTickerProviderStateMixin {
   final SessionController session = Get.find<SessionController>();
   late final UserProgressController progressCtrl;
+  late final LanguagesController _languagesCtrl;
   late final NotificationController _notifCtrl;
   final controller = Get.put(SettingsController());
   late BuildContext _ctx;
@@ -84,6 +88,9 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
     progressCtrl = Get.isRegistered<UserProgressController>()
         ? Get.find<UserProgressController>()
         : Get.put(UserProgressController());
+    _languagesCtrl = Get.isRegistered<LanguagesController>()
+      ? Get.find<LanguagesController>()
+      : Get.put(LanguagesController());
     _notifCtrl = Get.isRegistered<NotificationController>()
         ? Get.find<NotificationController>()
         : Get.put(NotificationController());
@@ -138,18 +145,21 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
   void _loadCurrentThemesAndSubThemes() {
     final entries = progressCtrl.progressList;
     for (final entry in entries) {
-      _loadNextStandardSession(entry.language.id);
+      _loadNextStandardSession(entry.language.id, entry.language.name);
       final levelId = entry.level.id;
       if (levelId.isEmpty || _currentThemeByLevel.containsKey(levelId)) continue;
       _loadCurrentThemeAndSubTheme(levelId);
     }
   }
 
-  Future<void> _loadNextStandardSession(String languageId) async {
+  Future<void> _loadNextStandardSession(
+      String languageId, String languageName) async {
     if (languageId.isEmpty) return;
     try {
-      final next =
-          await StandardContentService.peekNextSession(languageId: languageId);
+      final next = await StandardContentService.peekNextSession(
+        languageId: languageId,
+        languageName: languageName,
+      );
       if (!mounted) return;
       setState(() => _nextStandardByLanguage[languageId] = next);
     } catch (_) {}
@@ -280,7 +290,7 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
                       const SizedBox(height: 14),
                       _buildLanguageSection(),
                       const SizedBox(height: 28),
-                      _buildSectionTitle("Comment veux-tu apprendre ?"),
+                      _buildSectionTitle("Ton apprentissage"),
                       const SizedBox(height: 14),
                       _buildLearningModes(),
                     ],
@@ -298,151 +308,270 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
   // ─── Header ───────────────────────────────────────────────────────────────
 
   Widget _buildHeader() {
+    final navigationProvider = context.watch<NavigationProvider>();
     final firstName =
         session.user?.firstName ?? LocalStorage.getUserName() ?? "Apprenant";
 
     return Container(
       width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+        12,
+        MediaQuery.of(context).padding.top + 8,
+        12,
+        16,
+      ),
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [_kOrange, Color(0xFFF6A23C)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: _kOrange,
         borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(28),
-          bottomRight: Radius.circular(28),
+          bottomLeft: Radius.circular(30),
+          bottomRight: Radius.circular(30),
         ),
       ),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 12, 20, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Spacer(),
-                Obx(() {
-                  final count = _notifCtrl.unreadCount.value;
-                  return GestureDetector(
-                    onTap: () => Get.toNamed('/notifications'),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(9),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              width: 1,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            "Ti",
+                            style: const TextStyle(
+                              fontSize: 30,
+                              fontWeight: FontWeight.w900,
+                              height: 1,
+                              letterSpacing: -2.2,
+                              color: Colors.green,
                             ),
                           ),
-                          child: const Icon(
-                            Icons.notifications_rounded,
-                            color: Colors.white,
-                            size: 20,
+                          Text(
+                            "Bi",
+                            style: const TextStyle(
+                              fontSize: 30,
+                              fontWeight: FontWeight.w900,
+                              height: 1,
+                              letterSpacing: -2.2,
+                              color: _kOrange,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 5,
+                      height: 25,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        "Les langues du Burkina,\nnotre richesse !",
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Obx(() {
+                final count = _notifCtrl.unreadCount.value;
+                return GestureDetector(
+                  onTap: () => Get.toNamed('/notifications'),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF5F5F5),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: const Color(0xFF2F3E4E).withValues(alpha: 0.18),
+                            width: 1,
                           ),
                         ),
-                        if (count > 0)
-                          Positioned(
-                            top: -4,
-                            right: -4,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFEF4444),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: Colors.white, width: 1.5),
-                              ),
-                              child: Text(
-                                count > 99 ? '99+' : '$count',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w800,
-                                ),
+                        child: const Icon(
+                          Icons.notifications_none_rounded,
+                          color: Color(0xFF2C3A4A),
+                          size: 26,
+                        ),
+                      ),
+                      if (count > 0)
+                        Positioned(
+                          top: -4,
+                          right: -4,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF26B2B),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: Colors.white, width: 1.5),
+                            ),
+                            child: Text(
+                              count > 99 ? '99+' : '$count',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),
-                      ],
-                    ),
-                  );
-                }),
-              ],
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: 250,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "Salut, $firstName",
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 21,
-                      fontWeight: FontWeight.w900,
-                      height: 1.15,
-                    ),
+                        ),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _isFirstVisit
-                        ? "Prêt pour commencer ?"
-                        : "Bon retour parmi nous ! Prêt pour continuer ?",
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
+                );
+              }),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Text(
+                "Salut,",
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  height: 1.08,
+                ),
               ),
+              Text(
+                " $firstName",
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  height: 1.08,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            "Prêt à continuer ton apprentissage ?",
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
             ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _buildStatChip(Icons.auto_stories_rounded, "Apprends", Colors.white),
-                _buildStatChip(Icons.emoji_events_rounded, "Progresse", Colors.white),
-                _buildStatChip(Icons.translate_rounded, "Maîtrise", Colors.white),
-              ],
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: _buildStatChip(
+                  Icons.menu_book_rounded,
+                  "Apprends",
+                  selected: navigationProvider.currentIndex == 0,
+                  onTap: () => navigationProvider.setCurrentIndex(0),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _buildStatChip(
+                  Icons.emoji_events_rounded,
+                  "Progression",
+                  selected: navigationProvider.currentIndex == 2,
+                  onTap: () => navigationProvider.setCurrentIndex(2),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _buildStatChip(
+                  Icons.person_rounded,
+                  "Profil",
+                  selected: navigationProvider.currentIndex == 3,
+                  onTap: () => navigationProvider.setCurrentIndex(3),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
   //------------------------------------------------------------------------
 
-  Widget _buildStatChip(IconData icon, String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: color, size: 13),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
+  Widget _buildStatChip(
+    IconData icon,
+    String label, {
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final fg = label == "Profil" || label == "Progression"
+        ? Colors.white
+        : selected
+            ? _kOrange
+            : const Color(0xFF2C3A4A);
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 54,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFB56E),
+          borderRadius: BorderRadius.circular(18),
+          border: selected
+              ? Border.all(color: const Color(0xFF9C3F00), width: 1.5)
+              : null,
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: fg, size: 20),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -469,7 +598,7 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
       return Column(
         children: [
           SizedBox(
-            height: 180,
+            height: 100,
             child: PageView.builder(
               controller: _pageController,
               onPageChanged: (i) => _currentLangPage.value = i,
@@ -477,7 +606,10 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
               itemBuilder: (_, i) => Padding(
                 padding:
                     EdgeInsets.only(right: i < entries.length - 1 ? 10 : 0),
-                child: _buildLangCard(entries[i]),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: _buildLangCard(entries[i]),
+                ),
               ),
             ),
           ),
@@ -592,21 +724,21 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
     final pct = (pctInt / 100.0).clamp(0.0, 1.0);
     final code = entry.language.code.toUpperCase();
     final shortCode = code.length >= 2 ? code.substring(0, 2) : code;
-    final currentTheme = _currentThemeByLevel[entry.level.id]?.title;
-    final currentStep = entry.step?.title;
+    // final currentTheme = _currentThemeByLevel[entry.level.id]?.title;
+    // final currentStep = entry.step?.title;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       decoration: BoxDecoration(
         color: AppColors.card(_ctx),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: _kOrange, width: 1.5),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _kOrange.withValues(alpha: 0.3), width: 1),
         boxShadow: [
           BoxShadow(
-            color: _kOrange.withValues(alpha: 0.18),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -616,11 +748,22 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
           Row(
             children: [
               Container(
-                height: 52,
-                width: 52,
+                height: 48,
+                width: 48,
                 decoration: BoxDecoration(
-                  color: _kOrange,
-                  borderRadius: BorderRadius.circular(16),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFF922E), Color(0xFFF2691C)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(15),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _kOrange.withValues(alpha: 0.2),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
                 alignment: Alignment.center,
                 child: Text(
@@ -628,52 +771,60 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
                   style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w900,
-                      fontSize: 17),
+                      fontSize: 14),
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 13),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
                       entry.language.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           color: AppColors.textPrimary(_ctx),
-                          fontSize: 19,
+                          fontSize: 16,
                           fontWeight: FontWeight.w800),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 5),
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 9, vertical: 3),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: _kOrange.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
+                        color: _kOrange.withValues(alpha: 0.09),
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(
+                          color: _kOrange.withValues(alpha: 0.16),
+                        ),
                       ),
                       child: Text(
                         entry.level.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            color: _kOrange,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600),
+                          color: _kOrange,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
               SizedBox(
-                width: 52,
-                height: 52,
+                width: 48,
+                height: 48,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
                     SizedBox(
-                      width: 52,
-                      height: 52,
+                      width: 48,
+                      height: 48,
                       child: CircularProgressIndicator(
                         value: pct,
-                        strokeWidth: 4.5,
+                        strokeWidth: 3.2,
                         backgroundColor: _kOrange.withValues(alpha: 0.15),
                         valueColor: const AlwaysStoppedAnimation(_kOrange),
                       ),
@@ -682,7 +833,7 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
                       '$pctInt%',
                       style: const TextStyle(
                           color: _kOrange,
-                          fontSize: 11,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w900),
                     ),
                   ],
@@ -690,17 +841,18 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          /*
+          const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: LinearProgressIndicator(
               value: pct,
-              minHeight: 7,
+              minHeight: 5,
               backgroundColor: _kOrange.withValues(alpha: 0.12),
               valueColor: const AlwaysStoppedAnimation(_kOrange),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Row(
             children: [
               Icon(
@@ -708,7 +860,7 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
                     ? Icons.menu_book_rounded
                     : Icons.flag_outlined,
                 color: AppColors.textSecondary(_ctx),
-                size: 14,
+                size: 13,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -718,12 +870,13 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
                           ? currentStep!
                           : "Continue ton aventure !"),
                   style: TextStyle(
-                      color: AppColors.textSecondary(_ctx), fontSize: 12),
+                      color: AppColors.textSecondary(_ctx), fontSize: 11.5),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
+          */
         ],
       ),
     );
@@ -867,38 +1020,29 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
 
       final nextSession =
           entry == null ? null : _nextStandardByLanguage[entry.language.id];
-      final standardInfo = nextSession == null
-          ? 'Des petites sessions prêtes à l\'emploi'
-          : 'Prochaine session : ${nextSession.title} · ${nextSession.estimatedMinutes} min';
-
       final themes = entry == null ? null : _themesByLevel[entry.level.id];
       final currentTheme =
           entry == null ? null : _currentThemeByLevel[entry.level.id];
-      final String personalizedInfo;
-      if (currentTheme != null && currentTheme.isStarted) {
-        personalizedInfo = 'Thème en cours : ${currentTheme.title}';
-      } else if (themes != null && themes.isNotEmpty) {
-        personalizedInfo = '${themes.length} thèmes à explorer';
-      } else {
-        personalizedInfo = 'Choisis tes thèmes et avance à ton rythme';
-      }
+      final personalizedInfo = currentTheme != null && currentTheme.isStarted
+          ? currentTheme.title
+          : '${themes?.length ?? 0} thèmes à explorer';
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            height: 54,
+            height: 44,
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: _kOrange.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(16),
+              color: const Color(0xFFFFF1E4),
+              borderRadius: BorderRadius.circular(24),
             ),
             child: Row(
               children: [
                 Expanded(
                   child: _buildLearningModeTab(
                     label: 'Standard',
-                    icon: Icons.bolt_rounded,
+                    icon: Icons.school_rounded,
                     color: _kOrange,
                     index: 0,
                   ),
@@ -906,7 +1050,7 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
                 Expanded(
                   child: _buildLearningModeTab(
                     label: 'Personnalisé',
-                    icon: Icons.account_tree_rounded,
+                    icon: Icons.tune_rounded,
                     color: _kOrange,
                     index: 1,
                   ),
@@ -916,20 +1060,25 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
           ),
           const SizedBox(height: 18),
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
+            duration: const Duration(milliseconds: 200),
             transitionBuilder: (child, animation) =>
                 FadeTransition(opacity: animation, child: child),
             child: _selectedLearningMode == 0
                 ? KeyedSubtree(
                     key: const ValueKey('standard'),
                     child: _buildModeCard(
-                      icon: Icons.account_tree_rounded,
-                      color:Colors.black,
-                      tag: 'STANDARD',
+                      leading: const ZakiMascot(
+                        mood: ZakiMood.happy,
+                        size: ZakiSize.md,
+                      ),
                       title: 'Laisse-toi guider',
                       description:
-                          'On te propose le contenu au fur et à mesure, pas besoin de choisir.',
-                      info: standardInfo,
+                          'TiBi te propose du contenu progressivement, pour t’aider à apprendre à ton rythme.',
+                      infoLabel: 'Prochaine session :',
+                      info: nextSession?.title ?? 'Des sessions prêtes à l’emploi',
+                      infoDetail: nextSession == null
+                          ? null
+                          : '${nextSession.estimatedMinutes} min',
                       cta: 'Lancer une session',
                       onTap: _openStandardMode,
                     ),
@@ -937,13 +1086,28 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
                 : KeyedSubtree(
                     key: const ValueKey('personalized'),
                     child: _buildModeCard(
-                      icon: Icons.account_tree_rounded,
-                      color: Colors.black,
-                      tag: 'PERSONNALISÉ',
+                      leading: Container(
+                        width: 76,
+                        height: 76,
+                        margin: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFDDF2FC),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.account_tree_rounded,
+                          color: Color(0xFF2477A5),
+                          size: 36,
+                        ),
+                      ),
                       title: 'Choisis ton parcours',
                       description:
-                          'Parcours structuré par thèmes puis sous-thèmes, dans l\'ordre que tu veux.',
+                          'Explore les thèmes et sous-thèmes dans l’ordre qui te convient.',
+                      infoLabel: currentTheme?.isStarted == true
+                          ? 'Thème en cours :'
+                          : 'Parcours disponible :',
                       info: personalizedInfo,
+                      infoDetail: null,
                       cta: 'Voir les thèmes',
                       onTap: _showLanguagePickerSheet,
                     ),
@@ -964,14 +1128,29 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
         onTap: () => setState(() => _selectedLearningMode = index),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          height: 46,
+          duration: const Duration(milliseconds: 200),
+          height: 36,
           decoration: BoxDecoration(
-            color: isSelected ? color : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            gradient: isSelected
+                ? const LinearGradient(
+                    colors: [Color(0xFFFF8A24), Color(0xFFFF7018)],
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                  )
+                : null,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.18),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ]
+                : null,
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -995,101 +1174,189 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
   }
 
   Widget _buildModeCard({
-    required IconData icon,
-    Widget? leading,
-    required Color color,
-    required String tag,
+    required Widget leading,
     required String title,
     required String description,
+    required String infoLabel,
     required String info,
+    required String? infoDetail,
     required String cta,
     required VoidCallback onTap,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            leading ??
-                Container(
-                  padding: const EdgeInsets.all(11),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(icon, color: color, size: 24),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEAF7FC),
+            borderRadius: BorderRadius.circular(17),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 100,
+                height: 82,
+                child: leading,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary(_ctx),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      description,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.3,
+                        color: AppColors.textSecondary(_ctx),
+                      ),
+                    ),
+                  ],
                 ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tag,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: _kOrange,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: AppColors.card(_ctx),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _kOrange.withValues(alpha: 0.18)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: _kOrange.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: const Icon(
+                  Icons.calendar_month_rounded,
+                  color: _kOrange,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      infoLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: _kOrange,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary(_ctx),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            info,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppColors.textPrimary(_ctx),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        if (infoDetail != null) ...[
+                          const SizedBox(width: 5),
+                          Text(
+                            '· $infoDetail',
+                            style: TextStyle(
+                              color: AppColors.textSecondary(_ctx),
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: _kOrange.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.chevron_right_rounded,
+                  color: _kOrange,
+                  size: 21,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(15),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(15),
+            child: Ink(
+              height: 48,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFFF8520), Color(0xFFF26718)],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.28),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: _kOrange.withValues(alpha: 0.2),
+                    blurRadius: 12,
+                    offset: const Offset(0, 5),
                   ),
                 ],
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Text(
-          description,
-          style: TextStyle(
-            fontSize: 13,
-            height: 1.4,
-            color: AppColors.textSecondary(_ctx),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            color: _kOrange.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            info,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary(_ctx),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          height: 46,
-          child: ElevatedButton.icon(
-            onPressed: onTap,
-            iconAlignment: IconAlignment.end,
-            icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-            label: Text(cta,
-                style: const TextStyle(fontWeight: FontWeight.w800)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _kOrange,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(13),
+              child: Center(
+                child: Text(
+                  cta,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
             ),
           ),
@@ -1108,7 +1375,7 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
       ),
       transition: Transition.downToUp,
     );
-    _loadNextStandardSession(entry.language.id);
+    _loadNextStandardSession(entry.language.id, entry.language.name);
   }
 
   // ─── Helpers ──────────────────────────────────────────────────────────────
@@ -1139,7 +1406,16 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
   }
 
   Widget _buildSectionTitleLangue(String title, String subtitle) {
-    return Obx(() => Row(
+    return Obx(() {
+      final enrolledLanguageIds = progressCtrl.progressList
+        .map((entry) => entry.language.id)
+        .toSet();
+      final allLanguagesSelected = _languagesCtrl.allLanguages.isNotEmpty &&
+        _languagesCtrl.allLanguages
+          .every((language) => enrolledLanguageIds.contains(language.id));
+      final actionLabel = allLanguagesSelected ? 'Voir tout' : subtitle;
+
+      return Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Row(
@@ -1166,7 +1442,9 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
             ),
             if (controller.user.value?.accountType != 'sub_account_learner')
               GestureDetector(
-                onTap: _showAddLanguageSheet,
+                onTap: allLanguagesSelected
+                    ? _showAllLanguagesSheet
+                    : _showAddLanguageSheet,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                       horizontal: 12, vertical: 7),
@@ -1177,25 +1455,86 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.add_rounded, color: _kOrange, size: 15),
-                      const SizedBox(width: 4),
                       Text(
-                        subtitle,
+                        actionLabel,
                         style: const TextStyle(
                           color: _kOrange,
                           fontWeight: FontWeight.w700,
                           fontSize: 12,
                         ),
                       ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        allLanguagesSelected
+                            ? Icons.chevron_right_rounded
+                            : Icons.add_rounded,
+                        color: _kOrange,
+                        size: 15,
+                      ),
                     ],
                   ),
                 ),
               ),
           ],
-        ));
+        );
+    });
   }
 
   // ─── Add language bottom sheet ────────────────────────────────────────────
+
+  void _showAllLanguagesSheet() {
+    final entries = progressCtrl.progressList.toList();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => SafeArea(
+        child: Container(
+          height: MediaQuery.of(sheetContext).size.height * 0.82,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          decoration: BoxDecoration(
+            color: AppColors.bg(sheetContext),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(28),
+            ),
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.divider(sheetContext),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Mes langues',
+                  style: TextStyle(
+                    color: AppColors.textPrimary(sheetContext),
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: entries.length,
+                  separatorBuilder: (_context, _index) =>
+                      const SizedBox(height: 12),
+                  itemBuilder: (_, index) => _buildLangCard(entries[index]),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   void _showAddLanguageSheet() {
     final langCtrl = Get.isRegistered<LanguagesController>()

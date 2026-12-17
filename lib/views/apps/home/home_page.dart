@@ -3,7 +3,6 @@ import 'package:tibi/views/apps/progres/progres_page.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../helpers/utils/ui_mixins.dart';
-import '../../../widgets/bottom_bar/bottom_nav_bar.dart';
 import '../../../widgets/bottom_bar/navigation_provider.dart';
 import '../history/history_page.dart';
 import '../setting/settings_page.dart';
@@ -18,6 +17,12 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin, UIMixin {
+  @override
+  void initState() {
+    super.initState();
+    context.read<NavigationProvider>().goToDashboard();
+  }
+
   @override
   Widget build(BuildContext context) {
     final navigationProvider = context.watch<NavigationProvider>();
@@ -41,10 +46,6 @@ class _HomeScreenState extends State<HomeScreen>
         body: IndexedStack(
           index: navigationProvider.currentIndex,
           children: screens,
-        ),
-        bottomNavigationBar: AppBottomNavBar(
-          currentIndex: navigationProvider.currentIndex,
-          onTabChange: (index) => navigationProvider.setCurrentIndex(index),
         ),
       ),
     );

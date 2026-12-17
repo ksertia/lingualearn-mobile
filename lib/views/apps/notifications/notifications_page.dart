@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
-const Color _kOrange     = Color(0xFFF27F22);
+const Color _kOrange    = Color(0xFFF27F22);
 
 
 class NotificationsPage extends StatefulWidget {

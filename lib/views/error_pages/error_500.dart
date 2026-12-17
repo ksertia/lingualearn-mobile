@@ -1,7 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:get/get_state_manager/get_state_manager.dart';
 import 'package:get/instance_manager.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tibi/controller/error_pages/error_500_controller.dart';
 import 'package:tibi/helpers/utils/ui_mixins.dart';
 import 'package:tibi/helpers/my_widgets/my_spacing.dart';

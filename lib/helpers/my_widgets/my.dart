@@ -16,7 +16,7 @@ class My {
     AppTheme.textDirection = direction;
   }
 
-  static void changeFontFamily(GoogleFontFunction fontFamily) {
+  static void changeFontFamily(AppFontFunction fontFamily) {
     MyTextStyle.changeFontFamily(fontFamily);
   }
 

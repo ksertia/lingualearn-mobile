@@ -11,12 +11,16 @@ class QuizMascotSelector extends StatelessWidget {
   final int questionIndex;
   final QuizMascotMood mood;
   final double size;
+  // À brancher sur l'état de la voix (TTS / audio) : sans voix, la bouche
+  // reste fermée au lieu de remuer en boucle.
+  final bool talking;
 
   const QuizMascotSelector({
     super.key,
     required this.questionIndex,
     this.mood = QuizMascotMood.speaking,
     this.size = 100,
+    this.talking = false,
   });
 
   AudioMascotMood _toAudioMood() {
@@ -83,6 +87,7 @@ class QuizMascotSelector extends StatelessWidget {
           key: const ValueKey('kadoua'),
           mood: _toKadouaMood(),
           size: _kadouaSize(),
+          talking: talking,
         );
         break;
       case 1:
@@ -90,6 +95,7 @@ class QuizMascotSelector extends StatelessWidget {
           key: const ValueKey('awa'),
           mood: _toAudioMood(),
           size: _audioSize(),
+          talking: talking,
         );
         break;
       case 2:
@@ -97,6 +103,7 @@ class QuizMascotSelector extends StatelessWidget {
           key: const ValueKey('tiga'),
           mood: _toAudioMood(),
           size: _audioSize(),
+          talking: talking,
         );
         break;
       default:

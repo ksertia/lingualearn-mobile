@@ -11,7 +11,6 @@ import 'package:tibi/views/apps/profile/edit_profile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class SelectAvatar extends StatelessWidget {
   final ProfileController controller;
@@ -31,7 +30,7 @@ class SelectAvatar extends StatelessWidget {
             surfaceTintColor: AdminTheme.theme.contentTheme.white,
             elevation: 0,
             title: MyText.titleMedium(LocaleKeys.SelectAvatar,
-                style: GoogleFonts.poppins(
+                style: TextStyle(
                   fontSize: 24.sp,
                   fontWeight: FontWeight.w600,
                   color: AdminTheme.theme.contentTheme.k1E1E1E,

@@ -1,7 +1,10 @@
 import 'dart:math';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:get/get.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tibi/helpers/services/sound_service.dart';
 import 'package:tibi/helpers/services/standard/standard_content_service.dart';
 import 'package:tibi/helpers/theme/app_colors.dart';
@@ -13,7 +16,6 @@ const Color _kGreen = Color(0xFF188329);
 const Color _kRed = Color(0xFFE53E3E);
 
 // Mascotte qui anime une session. L'ordre suit celui de QuizMascotSelector
-// (index % 4 → 0=Kadoua, 1=Awa, 2=Tiga, 3=Zaki).
 class _Host {
   final int index;
   final String name;
@@ -73,22 +75,296 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
   bool _finished = false;
   int _index = 0;
 
-  bool _revealed = false; // carte mot/expression : traduction affichée
+  bool _revealed = false; // carte mot/expression : forme en langue cible affichée
   int? _selectedOption; // carte quiz : réponse choisie
+  // Carte « Traduis cette phrase » : banque de mots mélangée (bonne réponse +
+  // pièges) et indices des mots posés, dans l'ordre choisi par l'apprenant.
+  String? _bankItemId;
+  List<String> _bank = const [];
+  final List<int> _picked = [];
+  bool _checked = false;
+  bool _translateCorrect = false;
   int _correctAnswers = 0;
   String _feedbackLine = '';
+
+  // ── Voix de la mascotte ──
+  // La synthèse vocale (fr-FR) lit le français. Pour la forme en langue
+  // cible, on joue son enregistrement s'il existe ; sinon la voix française
+  // la lit au mieux (prononciation approximative, aucune voix locale).
+  static const _kMutedKey = 'standard_session_voice_muted';
+  final FlutterTts _tts = FlutterTts();
+  final AudioPlayer _audio = AudioPlayer();
+  late final Future<void> _ttsReady = _initTts();
+  bool _muted = false;
+  bool _speaking = false;
+  // Incrémenté à chaque prise de parole : permet de savoir si une phrase a
+  // été interrompue par une autre avant d'enchaîner sur l'audio.
+  int _voiceToken = 0;
+  bool _audioPlaying = false;
 
   @override
   void initState() {
     super.initState();
+    // La bouche bouge aussi pendant la lecture d'un enregistrement. On ne la
+    // ferme que si c'est l'audio qui jouait (pas pendant une phrase du TTS).
+    _audio.onPlayerStateChanged.listen((state) {
+      if (state == PlayerState.playing) {
+        _audioPlaying = true;
+        _setSpeaking(true);
+      } else if (_audioPlaying) {
+        _audioPlaying = false;
+        _setSpeaking(false);
+      }
+    });
+    _loadMutedPref();
     _load();
   }
 
   @override
   void dispose() {
+    _tts.stop();
+    _audio.dispose();
     _confetti.dispose();
     super.dispose();
   }
+
+  Future<void> _initTts() async {
+    try {
+      await _tts.setLanguage('fr-FR');
+      await _tts.setSpeechRate(0.48);
+      await _tts.setVolume(1.0);
+      await _tts.setPitch(1.08);
+      // speak() ne se termine qu'à la fin de la phrase : utile pour enchaîner
+      // « Bonsoir en mooré, c'est : » puis l'enregistrement.
+      await _tts.awaitSpeakCompletion(true);
+      _tts.setStartHandler(() => _setSpeaking(true));
+      _tts.setCompletionHandler(() => _setSpeaking(false));
+      _tts.setCancelHandler(() => _setSpeaking(false));
+      _tts.setErrorHandler((_) => _setSpeaking(false));
+    } catch (_) {
+      // Pas de moteur TTS sur l'appareil : la session reste utilisable en silence.
+    }
+  }
+
+  void _setSpeaking(bool value) {
+    if (mounted && _speaking != value) setState(() => _speaking = value);
+  }
+
+  Future<void> _loadMutedPref() async {
+    final prefs = await SharedPreferences.getInstance();
+    final muted = prefs.getBool(_kMutedKey) ?? false;
+    if (!mounted) return;
+    setState(() => _muted = muted);
+    if (muted) _stopVoice();
+  }
+
+  Future<void> _toggleMuted() async {
+    final muted = !_muted;
+    setState(() => _muted = muted);
+    if (muted) {
+      await _stopVoice();
+    } else {
+      _speakCurrent();
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kMutedKey, muted);
+  }
+
+  // Renvoie le jeton de cette prise de parole (voir _voiceToken).
+  Future<int> _speak(String text) async {
+    final token = ++_voiceToken;
+    if (_muted || text.trim().isEmpty) return token;
+    await _ttsReady;
+    if (!mounted || _muted || token != _voiceToken) return token;
+    try {
+      await _audio.stop();
+      await _tts.stop();
+      await _tts.speak(text);
+    } catch (_) {}
+    return token;
+  }
+
+  Future<void> _playAudio(String url) async {
+    ++_voiceToken;
+    if (_muted) return;
+    try {
+      await _tts.stop();
+      await _audio.stop();
+      await _audio.play(UrlSource(url));
+    } catch (_) {}
+  }
+
+  Future<void> _stopVoice() async {
+    ++_voiceToken;
+    try {
+      await _tts.stop();
+      await _audio.stop();
+    } catch (_) {}
+    _setSpeaking(false);
+  }
+
+  // Ce que la mascotte dit sur l'écran affiché (aussi rejoué par « Écouter »).
+  String get _introLine => _session == null
+      ? ''
+      : 'Coucou ! Moi, c\'est ${_host.name}. Ensemble, on va '
+          '${_session!.title.toLowerCase()} en ${widget.languageName} !';
+
+  // « Aujourd'hui » ouvre la session, puis on enchaîne « Maintenant » /
+  // « Ensuite », et « Et pour finir » sur la dernière carte à apprendre.
+  String _learnLine(StandardItem item) {
+    final fr = item.translation ?? '';
+    final cards = _session!.items
+        .where((i) => !i.type.isExercise)
+        .toList();
+    final pos = cards.indexWhere((i) => i.id == item.id);
+    final String opening;
+    if (pos <= 0) {
+      opening = 'Aujourd\'hui';
+    } else if (pos == cards.length - 1) {
+      opening = 'Et pour finir';
+    } else {
+      opening = pos.isOdd ? 'Maintenant' : 'Ensuite';
+    }
+    return '$opening, tu vas apprendre à dire : $fr.';
+  }
+
+  String get _finishedMessage {
+    final quizCount = _session!.quizCount;
+    final ratio = quizCount == 0 ? 1.0 : _correctAnswers / quizCount;
+    final stars = ratio >= 0.99 ? 3 : (ratio >= 0.5 ? 2 : 1);
+    return stars == 3
+        ? 'Sans faute, on est fiers de toi !'
+        : stars == 2
+            ? 'Beau travail, tu progresses bien !'
+            : 'Bien joué d\'avoir essayé, on continue ensemble !';
+  }
+
+  void _speakCurrent() {
+    if (_session == null || _loading || _hasError) return;
+    if (_finished) {
+      _speak('Session terminée ! $_finishedMessage');
+    } else if (!_started) {
+      _speak(_introLine);
+    } else if (_isQuiz) {
+      _speak(_answered ? _feedbackLine : _current.question ?? '');
+    } else if (_isTranslate) {
+      _speak(_answered ? _feedbackLine : _translatePrompt(_current));
+    } else {
+      _speak(_learnLine(_current));
+    }
+  }
+
+  void _close() {
+    _stopVoice();
+    Get.back();
+  }
+
+  void _resetCardState() {
+    _revealed = false;
+    _selectedOption = null;
+    _picked.clear();
+    _checked = false;
+    _translateCorrect = false;
+  }
+
+  // La phrase en langue cible ne peut pas être lue par le TTS : la mascotte
+  // ne lit la phrase que lorsqu'elle est en français.
+  String _translatePrompt(StandardItem item) => item.fromFrench
+      ? 'Traduis cette phrase en ${widget.languageName} : ${item.sentence ?? ''}'
+      : 'Traduis cette phrase en français.';
+
+  // Banque de mots de la carte affichée, mélangée une seule fois par carte.
+  List<String> get _bankWords {
+    if (_bankItemId != _current.id) {
+      _bankItemId = _current.id;
+      _bank = [..._current.answerWords, ..._current.distractors]..shuffle(_random);
+    }
+    return _bank;
+  }
+
+  void _pickWord(int bankIndex) {
+    if (_checked || _picked.contains(bankIndex)) return;
+    SoundService.playSelect();
+    setState(() => _picked.add(bankIndex));
+  }
+
+  void _unpickWord(int bankIndex) {
+    if (_checked) return;
+    SoundService.playSelect();
+    setState(() => _picked.remove(bankIndex));
+  }
+
+  // Comparaison tolérante : casse et ponctuation ignorées.
+  static String _normalize(String s) => s
+      .toLowerCase()
+      .replaceAll(RegExp(r'[.,!?;:«»"]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  void _checkTranslation() {
+    if (_checked || _picked.isEmpty) return;
+    final given = _normalize(_picked.map((i) => _bankWords[i]).join(' '));
+    final expected = _normalize(_current.answerWords.join(' '));
+    final correct = given == expected;
+    if (correct) {
+      _correctAnswers++;
+      SoundService.playCorrect();
+    } else {
+      SoundService.playWrong();
+    }
+    final lines = correct ? _kCorrectLines : _kWrongLines;
+    setState(() {
+      _checked = true;
+      _translateCorrect = correct;
+      _feedbackLine = lines[_random.nextInt(lines.length)];
+    });
+    _speak(_feedbackLine);
+  }
+
+  // Découverte du mot : « Bonsoir en mooré, c'est : » puis le mot lui-même,
+  // par son enregistrement s'il existe, sinon lu par la voix française.
+  Future<void> _speakReveal(StandardItem item) async {
+    final intro = _revealIntro(item);
+    final url = item.audioUrl ?? '';
+    if (url.isEmpty) {
+      _speak('$intro ${_ttsFriendly(item.term ?? '')}');
+      return;
+    }
+    final token = await _speak(intro);
+    // Interrompu entre-temps (carte suivante, voix coupée…) : on n'enchaîne pas.
+    if (!mounted || _muted || token != _voiceToken) return;
+    _playAudio(url);
+  }
+
+  // « Bonjour (le matin) » → « Bonjour, le matin, en mooré, c'est : ».
+  // Les précisions purement numériques (« un (1) ») ne sont pas lues.
+  String _revealIntro(StandardItem item) {
+    final fr = item.translation ?? '';
+    final match = RegExp(r'^(.*?)\s*\(([^)]*)\)\s*$').firstMatch(fr);
+    var spoken = fr;
+    if (match != null) {
+      final base = match.group(1)!;
+      final detail = match.group(2)!.trim();
+      spoken = RegExp(r'^\d+$').hasMatch(detail) ? base : '$base, $detail,';
+    }
+    return '$spoken en ${widget.languageName}, c\'est :';
+  }
+
+  // Remplace les lettres propres aux langues locales par leur son le plus
+  // proche en français, pour que la voix française les lise sans les épeler.
+  static String _ttsFriendly(String s) => s
+      .replaceAll('̃', '') // tilde combinant (nasales ɛ̃, ẽ…)
+      .replaceAll('ɛ', 'è')
+      .replaceAll('Ɛ', 'È')
+      .replaceAll('ɔ', 'o')
+      .replaceAll('Ɔ', 'O')
+      .replaceAll('ʋ', 'ou')
+      .replaceAll('ɩ', 'i')
+      .replaceAll('ŋ', 'ng')
+      .replaceAll('ã', 'a')
+      .replaceAll('ĩ', 'i')
+      .replaceAll('õ', 'o')
+      .replaceAll('ũ', 'ou');
 
   Future<void> _load() async {
     setState(() {
@@ -97,18 +373,21 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
       _started = false;
       _finished = false;
       _index = 0;
-      _revealed = false;
-      _selectedOption = null;
+      _resetCardState();
       _correctAnswers = 0;
     });
     try {
       final session =
-          await StandardContentService.getNextSession(languageId: widget.languageId);
+          await StandardContentService.getNextSession(
+        languageId: widget.languageId,
+        languageName: widget.languageName,
+      );
       if (!mounted) return;
       setState(() {
         _session = session;
         _loading = false;
       });
+      _speakCurrent();
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -120,8 +399,11 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
 
   StandardItem get _current => _session!.items[_index];
   bool get _isQuiz => _current.type == StandardItemType.quiz;
-  bool get _answered => _selectedOption != null;
-  bool get _isCorrect => _selectedOption == _current.answerIndex;
+  bool get _isTranslate => _current.type == StandardItemType.translate;
+  bool get _isExercise => _current.type.isExercise;
+  bool get _answered => _isTranslate ? _checked : _selectedOption != null;
+  bool get _isCorrect =>
+      _isTranslate ? _translateCorrect : _selectedOption == _current.answerIndex;
   // Une seule mascotte par session (du début à la fin), choisie de façon
   // stable à partir de l'id de la session : elle change d'une session à l'autre.
   _Host get _host {
@@ -129,17 +411,19 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
     final seed = id.codeUnits.fold<int>(0, (a, c) => a + c);
     return _kHosts[seed % _kHosts.length];
   }
-  bool get _stepDone => _isQuiz ? _answered : _revealed;
+  bool get _stepDone => _isExercise ? _answered : _revealed;
 
   void _start() {
     SoundService.playSelect();
     setState(() => _started = true);
+    _speakCurrent();
   }
 
   void _reveal() {
     if (_revealed) return;
     SoundService.playSelect();
     setState(() => _revealed = true);
+    _speakReveal(_current);
   }
 
   void _selectOption(int i) {
@@ -156,6 +440,7 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
       _selectedOption = i;
       _feedbackLine = lines[_random.nextInt(lines.length)];
     });
+    _speak(_feedbackLine);
   }
 
   Future<void> _next() async {
@@ -166,9 +451,9 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
     if (_index < _session!.items.length - 1) {
       setState(() {
         _index++;
-        _revealed = false;
-        _selectedOption = null;
+        _resetCardState();
       });
+      _speakCurrent();
       return;
     }
     await StandardContentService.markSessionCompleted(languageId: widget.languageId);
@@ -176,6 +461,7 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
     SoundService.playCelebration();
     setState(() => _finished = true);
     _confetti.play();
+    _speakCurrent();
   }
 
   // ── Build ─────────────────────────────────────────────────────────────────
@@ -251,7 +537,9 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
                 key: ValueKey(_current.id),
                 child: _isQuiz
                     ? _buildQuizStep(context, _current)
-                    : _buildLearnStep(context, _current),
+                    : _isTranslate
+                        ? _buildTranslateStep(context, _current)
+                        : _buildLearnStep(context, _current),
               ),
             ),
           ),
@@ -268,11 +556,14 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
     final cards = s.items.length - s.quizCount;
     return Column(
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 0, 0),
-            child: _closeButton(context),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+          child: Row(
+            children: [
+              _closeButton(context),
+              const Spacer(),
+              _muteButton(context),
+            ],
           ),
         ),
         Expanded(
@@ -281,7 +572,8 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
             child: Column(
               children: [
                 const SizedBox(height: 8),
-                QuizMascotSelector(questionIndex: _host.index, size: 150),
+                QuizMascotSelector(
+                    questionIndex: _host.index, size: 150, talking: _speaking),
                 const SizedBox(height: 6),
                 _nameTag(_host),
                 const SizedBox(height: 10),
@@ -291,7 +583,7 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
                   child: Column(
                     children: [
                       Text(
-                        'Salut, moi c\'est ${_host.name} ! Je t\'ai préparé une session en ${widget.languageName} 👋',
+                        _introLine,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 14,
@@ -325,17 +617,9 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
                         '$cards carte${cards > 1 ? 's' : ''}', _host.color),
                     if (s.quizCount > 0)
                       _infoChip(context, Icons.quiz_rounded,
-                          '${s.quizCount} quiz', _kGreen),
+                          '${s.quizCount} exercice${s.quizCount > 1 ? 's' : ''}',
+                          _kGreen),
                   ],
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  '${_host.name} va te guider tout au long de la session.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textSecondary(context),
-                  ),
                 ),
               ],
             ),
@@ -409,7 +693,8 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
               }),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 4),
+          _muteButton(context),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
@@ -436,32 +721,35 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
     );
   }
 
+  Widget _muteButton(BuildContext context) {
+    return IconButton(
+      onPressed: _toggleMuted,
+      tooltip: _muted ? 'Activer la voix' : 'Couper la voix',
+      icon: Icon(
+        _muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+        color: _muted ? AppColors.textSecondary(context) : _host.color,
+        size: 24,
+      ),
+    );
+  }
+
   Widget _closeButton(BuildContext context) {
     return IconButton(
-      onPressed: Get.back,
+      onPressed: _close,
       icon: Icon(Icons.close_rounded, color: AppColors.textSecondary(context), size: 26),
     );
   }
 
   // ── Mascotte + étiquette de nom ───────────────────────────────────────────
 
-  Widget _buildHostHeader(BuildContext context, String line, QuizMascotMood mood) {
+  Widget _buildHostHeader(QuizMascotMood mood) {
     final h = _host;
     return Column(
       children: [
-        QuizMascotSelector(questionIndex: h.index, mood: mood, size: 130),
+        QuizMascotSelector(
+            questionIndex: h.index, mood: mood, size: 100, talking: _speaking),
         const SizedBox(height: 6),
         _nameTag(h),
-        const SizedBox(height: 8),
-        Text(
-          line,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary(context),
-          ),
-        ),
       ],
     );
   }
@@ -496,16 +784,9 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
 
   Widget _buildLearnStep(BuildContext context, StandardItem item) {
     final h = _host;
-    final isPhrase = item.type == StandardItemType.phrase;
     return Column(
       children: [
-        _buildHostHeader(
-          context,
-          isPhrase
-              ? '${h.name} te montre une expression'
-              : '${h.name} t\'apprend un nouveau mot',
-          QuizMascotMood.speaking,
-        ),
+        _buildHostHeader(QuizMascotMood.speaking),
         const SizedBox(height: 14),
         GestureDetector(
           onTap: _reveal,
@@ -514,23 +795,27 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
             tailOnTop: true,
             child: Column(
               children: [
-                _badge(
-                  isPhrase ? Icons.chat_bubble_rounded : Icons.translate_rounded,
-                  isPhrase ? 'EXPRESSION' : 'NOUVEAU MOT',
-                  h.color,
-                ),
-                const SizedBox(height: 14),
                 Text(
-                  item.term ?? '',
+                  'EN FRANÇAIS',
+                  style: TextStyle(
+                    color: AppColors.textSecondary(context),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  item.translation ?? item.term ?? '',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 30,
+                    fontSize: 25,
                     fontWeight: FontWeight.w900,
-                    color: _darken(h.color, 0.08),
+                    color: AppColors.textPrimary(context),
                     height: 1.15,
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 AnimatedCrossFade(
                   duration: const Duration(milliseconds: 300),
                   crossFadeState: _revealed
@@ -551,7 +836,7 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
                         Icon(Icons.touch_app_rounded, color: h.color, size: 18),
                         const SizedBox(width: 6),
                         Text(
-                          'Touche pour découvrir la traduction',
+                          'Touche pour découvrir en ${widget.languageName}',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -564,65 +849,24 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
                   secondChild: Column(
                     children: [
                       Text(
-                        item.translation ?? '',
-                        textAlign: TextAlign.center,
+                        'EN ${widget.languageName.toUpperCase()}',
                         style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary(context),
+                          color: h.color,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.5,
                         ),
                       ),
-                      if (item.example != null) ...[
-                        const SizedBox(height: 14),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: AppColors.cardAlt(context),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(Icons.format_quote_rounded,
-                                      size: 16, color: h.color),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'En contexte',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.3,
-                                      color: h.color,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                item.example!,
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.textPrimary(context),
-                                ),
-                              ),
-                              if (item.exampleTranslation != null) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  item.exampleTranslation!,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: AppColors.textSecondary(context),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
+                      const SizedBox(height: 5),
+                      Text(
+                        item.term ?? '',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w900,
+                          color: _darken(h.color, 0.08),
                         ),
-                      ],
+                      ),
                     ],
                   ),
                 ),
@@ -645,7 +889,7 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
             : QuizMascotMood.incorrect;
     return Column(
       children: [
-        _buildHostHeader(context, '${h.name} te pose une question', mood),
+        _buildHostHeader(mood),
         const SizedBox(height: 14),
         _SpeechBubble(
           color: h.color,
@@ -775,13 +1019,171 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
     );
   }
 
+  // ── Carte « Traduis cette phrase » ────────────────────────────────────────
+  // La phrase est dans la bulle ; l'apprenant touche les mots de la banque
+  // pour les poser sur les lignes (et les retouche pour les retirer).
+
+  Widget _buildTranslateStep(BuildContext context, StandardItem item) {
+    final h = _host;
+    final bank = _bankWords;
+    final mood = !_answered
+        ? QuizMascotMood.speaking
+        : _isCorrect
+            ? QuizMascotMood.correct
+            : QuizMascotMood.incorrect;
+    return Column(
+      children: [
+        _buildHostHeader(mood),
+        const SizedBox(height: 14),
+        _SpeechBubble(
+          color: h.color,
+          tailOnTop: true,
+          child: Column(
+            children: [
+              _badge(Icons.translate_rounded, 'TRADUIS CETTE PHRASE', h.color),
+              const SizedBox(height: 12),
+              Text(
+                item.fromFrench
+                    ? 'EN FRANÇAIS'
+                    : 'EN ${widget.languageName.toUpperCase()}',
+                style: TextStyle(
+                  color: item.fromFrench
+                      ? AppColors.textSecondary(context)
+                      : h.color,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                item.sentence ?? '',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  height: 1.25,
+                  color: item.fromFrench
+                      ? AppColors.textPrimary(context)
+                      : _darken(h.color, 0.08),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        _buildAnswerLines(context, bank),
+        const SizedBox(height: 26),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 10,
+          children: List.generate(bank.length, (i) {
+            return _picked.contains(i)
+                ? _wordSlot(context, bank[i])
+                : _wordTile(context, bank[i],
+                    onTap: _checked ? null : () => _pickWord(i));
+          }),
+        ),
+      ],
+    );
+  }
+
+  // Deux lignes de réponse ; les mots posés s'alignent dessus.
+  Widget _buildAnswerLines(BuildContext context, List<String> bank) {
+    const lineHeight = 54.0;
+    final Color? resultColor =
+        _checked ? (_translateCorrect ? _kGreen : _kRed) : null;
+    return Stack(
+      children: [
+        Column(
+          children: List.generate(
+            2,
+            (_) => Container(
+              height: lineHeight,
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: AppColors.divider(context), width: 1.5),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 10,
+              children: _picked
+                  .map((i) => _wordTile(
+                        context,
+                        bank[i],
+                        borderColor: resultColor,
+                        onTap: _checked ? null : () => _unpickWord(i),
+                      ))
+                  .toList(),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _wordTile(BuildContext context, String word,
+      {VoidCallback? onTap, Color? borderColor}) {
+    return _PushSurface(
+      onTap: onTap,
+      color: borderColor == null
+          ? AppColors.card(context)
+          : Color.alphaBlend(
+              borderColor.withValues(alpha: 0.10), AppColors.card(context)),
+      borderColor: borderColor ?? AppColors.divider(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        child: Text(
+          word,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary(context),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Emplacement vide laissé dans la banque par un mot posé (même taille).
+  Widget _wordSlot(BuildContext context, String word) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.divider(context).withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.transparent, width: 1.8),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        child: Text(
+          word,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: Colors.transparent,
+          ),
+        ),
+      ),
+    );
+  }
+
   // ── Zone du bas : bouton ou bandeau de retour du quiz ─────────────────────
 
   Widget _buildBottomArea(BuildContext context) {
     final isLast = _index == _session!.items.length - 1;
     final h = _host;
 
-    if (_isQuiz && _answered) {
+    if (_isExercise && _answered) {
       final color = _isCorrect ? _kGreen : _kRed;
       return Container(
         width: double.infinity,
@@ -816,7 +1218,7 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
             if (!_isCorrect) ...[
               const SizedBox(height: 6),
               Text(
-                'Réponse : ${_current.options[_current.answerIndex!]}',
+                'Réponse : ${_isTranslate ? _current.answerWords.join(' ') : _current.options[_current.answerIndex!]}',
                 style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
@@ -840,13 +1242,19 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
       child: _PushButton(
         label: _isQuiz
             ? 'Choisis une réponse'
-            : !_revealed
-                ? 'Voir la traduction'
-                : isLast
-                    ? 'Terminer'
-                    : 'Continuer',
+            : _isTranslate
+                ? 'Valider'
+                : !_revealed
+                    ? 'Découvrir en ${widget.languageName}'
+                    : isLast
+                        ? 'Terminer'
+                        : 'Continuer',
         color: h.color,
-        onTap: _isQuiz ? null : _next,
+        onTap: _isQuiz
+            ? null
+            : _isTranslate
+                ? (_picked.isEmpty ? null : _checkTranslation)
+                : _next,
       ),
     );
   }
@@ -857,11 +1265,7 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
     final quizCount = _session!.quizCount;
     final ratio = quizCount == 0 ? 1.0 : _correctAnswers / quizCount;
     final stars = ratio >= 0.99 ? 3 : (ratio >= 0.5 ? 2 : 1);
-    final message = stars == 3
-        ? 'Sans faute, on est fiers de toi !'
-        : stars == 2
-            ? 'Beau travail, tu progresses bien !'
-            : 'Bien joué d\'avoir essayé, on continue ensemble !';
+    final message = _finishedMessage;
 
     return Column(
       children: [
@@ -956,7 +1360,7 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
           ),
         ),
         TextButton(
-          onPressed: Get.back,
+          onPressed: _close,
           child: Text(
             'Retour à l\'accueil',
             style: TextStyle(

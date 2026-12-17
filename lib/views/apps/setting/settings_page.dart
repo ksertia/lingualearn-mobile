@@ -9,6 +9,7 @@ import 'package:tibi/views/apps/setting/widget/help.dart';
 import 'package:tibi/views/apps/setting/widget/logout_bottom_sheet.dart';
 import 'package:tibi/views/apps/setting/widget/abonnement/subsciption_plan.dart';
 import 'package:tibi/views/ui/apploader.dart';
+import 'package:tibi/widgets/bottom_bar/navigation_provider.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -16,6 +17,7 @@ import 'package:provider/provider.dart';
 
 const Color _kGreen      = Color(0xFF188329);
 const Color _kOrange     = Color(0xFFF27F22);
+const Color _kOrangeDark = Color(0xFFD9620F);
 
 
 class SettingScreen extends StatefulWidget {
@@ -235,133 +237,182 @@ class _SettingScreenState extends State<SettingScreen>
     final String subtitle = user?.email ?? user?.phone ?? '';
     final String accountLabel = isSub ? 'Sous-compte' : 'Apprenant';
 
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [_kOrange, _kOrange],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [_kOrange, _kOrangeDark],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
         ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
-      ),
-      padding: EdgeInsets.fromLTRB(
-        20,
-        MediaQuery.of(context).padding.top + 20,
-        20,
-        24,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Avatar row
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Avatar with online dot
-              Stack(
+        child: Stack(
+          children: [
+            // Cercles décoratifs en fond.
+            Positioned(top: -50, right: -30, child: _headerBlob(150, 0.10)),
+            Positioned(bottom: -60, right: 80, child: _headerBlob(110, 0.07)),
+            Positioned(top: 40, left: -40, child: _headerBlob(80, 0.06)),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                20, MediaQuery.of(context).padding.top + 10, 20, 22,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.50),
-                          width: 3),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.22),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
+                  // Barre du haut : retour + titre de la page
+                  Row(
+                    children: [
+                      _buildBackButton(),
+                      const SizedBox(width: 12),
+                      const Text(
+                        'Paramètres',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.5,
                         ),
-                      ],
-                    ),
-                    child: CircleAvatar(
-                      radius: 38,
-                      backgroundColor:
-                          Colors.white.withValues(alpha: 0.20),
-                      backgroundImage: AssetImage(Images.avatars[2]),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 3,
-                    right: 3,
-                    child: Container(
-                      width: 14,
-                      height: 14,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        border:
-                            Border.all(color: Colors.white, width: 2.5),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  _buildProfileCard(name, subtitle, accountLabel, isSub),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Onglet de l'accueil → revient au tableau de bord ; page ouverte par
+  // route (/settingScreen) → simple retour.
+  Widget _buildBackButton() {
+    return GestureDetector(
+      onTap: () {
+        final inTabs = context.findAncestorWidgetOfExactType<IndexedStack>() != null;
+        if (inTabs) {
+          context.read<NavigationProvider>().goToDashboard();
+        } else {
+          Get.back();
+        }
+      },
+      child: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 1),
+        ),
+        child: const Icon(Icons.arrow_back_ios_new_rounded,
+            color: Colors.white, size: 17),
+      ),
+    );
+  }
+
+  Widget _headerBlob(double size, double opacity) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: opacity),
+        shape: BoxShape.circle,
+      ),
+    );
+  }
+
+  // Carte profil translucide : avatar, nom, contact et type de compte.
+  Widget _buildProfileCard(
+      String name, String subtitle, String accountLabel, bool isSub) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.28), width: 1.2),
+      ),
+      child: Row(
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 2.5),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.18),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: CircleAvatar(
+              radius: 30,
+              backgroundColor: Colors.white.withValues(alpha: 0.20),
+              backgroundImage: AssetImage(Images.avatars[2]),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    height: 1.2,
+                  ),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.80),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(width: 16),
-              // Name + email + badge
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(20),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isSub ? Icons.person_outline_rounded : Icons.school_rounded,
+                        color: _kOrangeDark,
+                        size: 12,
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isSub
-                                ? Icons.person_outline_rounded
-                                : Icons.school_rounded,
-                            color: Colors.white,
-                            size: 11,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            accountLabel,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        height: 1.2,
-                      ),
-                    ),
-                    if (subtitle.isNotEmpty) ...[
-                      const SizedBox(height: 3),
+                      const SizedBox(width: 4),
                       Text(
-                        subtitle,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.75),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
+                        accountLabel,
+                        style: const TextStyle(
+                          color: _kOrangeDark,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-
         ],
       ),
     );

@@ -12,7 +12,6 @@ import 'package:tibi/helpers/my_widgets/my_breadcrumb_item.dart';
 import 'package:tibi/helpers/my_widgets/my_constant.dart';
 import 'package:tibi/helpers/my_widgets/my_text_style.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class MaterialRadius {
   double xs, small, medium, large;
@@ -256,7 +255,6 @@ class AppStyle {
 
   static void initMyStyle() {
     MyTextStyle.resetFontStyles();
-    MyTextStyle.changeFontFamily(GoogleFonts.poppins);
     My.changeTheme(AppTheme.theme);
     My.setConstant(MyConstantData(
       containerRadius: AppStyle.containerRadius.medium,

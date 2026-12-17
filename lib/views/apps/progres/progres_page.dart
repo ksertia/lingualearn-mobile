@@ -12,13 +12,13 @@ import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:lottie/lottie.dart';
 import 'package:tibi/widgets/bottom_bar/navigation_provider.dart';
-import 'package:tibi/widgets/mascots/zaki_mascot.dart';
 import 'package:shimmer/shimmer.dart';
 
 // ── Brand palette ──────────────────────────────────────────────────────────────
 const Color _kGreen      = Color(0xFF188329);
 const Color _kLocked    = Color(0xFFB0BEC5);
 const Color _kOrange     = Color(0xFFF27F22);
+const Color _kOrangeDark = Color(0xFFD9620F);
 
 
 
@@ -147,35 +147,25 @@ class _ProgresPageState extends State<ProgresPage> {
       });
   }
 
-  // ── Language selector ─────────────────────────────────────────────────────
+  // ── Language selector (dans l'en-tête) ────────────────────────────────────
 
-  Widget _buildLangSelector(BuildContext context) {
-    return Obx(() {
-      final entries = _uniqueLanguages(_progressCtrl.progressList.toList());
-      if (entries.length < 2) return const SizedBox.shrink();
-      return Container(
-        color: AppColors.bg(context),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-          child: Row(
-            children: entries.map((e) => Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: _buildSelectorPill(
-                context: context,
-                label: e.language.name,
-                isSelected: _selectedLangId == e.language.id,
-                onTap: () => _switchLanguage(e),
-              ),
-            )).toList(),
+  Widget _buildLangSelector(BuildContext context, List<UserProgressEntry> entries) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: entries.map((e) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: _buildSelectorPill(
+            label: e.language.name,
+            isSelected: _selectedLangId == e.language.id,
+            onTap: () => _switchLanguage(e),
           ),
-        ),
-      );
-    });
+        )).toList(),
+      ),
+    );
   }
 
   Widget _buildSelectorPill({
-    required BuildContext context,
     required String label,
     required bool isSelected,
     required VoidCallback onTap,
@@ -184,19 +174,16 @@ class _ProgresPageState extends State<ProgresPage> {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          gradient: isSelected
-              ? const LinearGradient(colors: [_kOrange, _kOrange])
-              : null,
-          color: isSelected ? null : AppColors.card(context),
+          color: isSelected ? Colors.white : Colors.white.withValues(alpha: 0.16),
           borderRadius: BorderRadius.circular(22),
           border: Border.all(
-            color: isSelected ? Colors.transparent : _kOrange.withValues(alpha: 0.35),
-            width: 1.5,
+            color: Colors.white.withValues(alpha: isSelected ? 1 : 0.30),
+            width: 1.2,
           ),
           boxShadow: isSelected
-              ? [BoxShadow(color: _kOrange.withValues(alpha: 0.30), blurRadius: 10, offset: const Offset(0, 4))]
+              ? [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 8, offset: const Offset(0, 3))]
               : [],
         ),
         child: Row(
@@ -204,12 +191,12 @@ class _ProgresPageState extends State<ProgresPage> {
           children: [
             Icon(Icons.language_rounded,
                 size: 14,
-                color: isSelected ? Colors.white : _kOrange),
-            const SizedBox(width: 7),
+                color: isSelected ? _kOrange : Colors.white),
+            const SizedBox(width: 6),
             Text(label,
               style: TextStyle(
-                fontSize: 13, fontWeight: FontWeight.w700,
-                color: isSelected ? Colors.white : AppColors.textPrimary(context),
+                fontSize: 13, fontWeight: FontWeight.w800,
+                color: isSelected ? _kOrangeDark : Colors.white,
               ),
             ),
           ],
@@ -244,7 +231,6 @@ class _ProgresPageState extends State<ProgresPage> {
       body: Column(
         children: [
           _buildHeader(context),
-          _buildLangSelector(context),
           Expanded(
             child: RefreshIndicator(
               color: _kOrange,
@@ -303,50 +289,133 @@ class _ProgresPageState extends State<ProgresPage> {
   }
 
   Widget _buildHeader(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        20, MediaQuery.of(context).padding.top + 8, 20, 14,
-      ),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [_kOrange, _kOrange],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [_kOrange, _kOrangeDark],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
         ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+        child: Stack(
+          children: [
+            // Cercles décoratifs en fond.
+            Positioned(top: -50, right: -30, child: _headerBlob(150, 0.10)),
+            Positioned(bottom: -60, right: 70, child: _headerBlob(110, 0.07)),
+            Positioned(top: 30, left: -40, child: _headerBlob(80, 0.06)),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                20, MediaQuery.of(context).padding.top + 10, 20, 18,
+              ),
+              child: Obx(() {
+                final entries = _uniqueLanguages(_progressCtrl.progressList.toList());
+                final multiLang = entries.length >= 2;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        _buildBackButton(context),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Ma progression',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: -0.5,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _languageName.isNotEmpty
+                                    ? 'Tes efforts en $_languageName, jour après jour'
+                                    : 'Tes efforts, jour après jour',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        _buildXpBadge(),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    if (multiLang) ...[
+                      _buildLangSelector(context, entries),
+                      if (_levelName.isNotEmpty) const SizedBox(height: 10),
+                    ],
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        if (!multiLang && _languageName.isNotEmpty)
+                          _headerChip(_languageName, Icons.language_rounded),
+                        if (_levelName.isNotEmpty)
+                          _headerChip(_levelName, Icons.layers_rounded),
+                      ],
+                    ),
+                  ],
+                );
+              }),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _headerBlob(double size, double opacity) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: opacity),
+        shape: BoxShape.circle,
+      ),
+    );
+  }
+
+  // Total d'XP de la langue affichée, mis en avant à droite du titre.
+  Widget _buildXpBadge() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.12),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          _buildBackButton(context),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Ma Progression',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    if (_languageName.isNotEmpty)
-                      _headerChip(_languageName, Icons.language_rounded),
-                    if (_levelName.isNotEmpty)
-                      _headerChip(_levelName, Icons.layers_rounded),
-                  ],
-                ),
-              ],
+          const Icon(Icons.bolt_rounded, color: Color(0xFFFFB800), size: 20),
+          const SizedBox(width: 3),
+          Text(
+            '${_formatXp(_totalXp)} XP',
+            style: const TextStyle(
+              color: _kOrangeDark,
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
             ),
           ),
-          const ZakiMascot(mood: ZakiMood.happy, size: ZakiSize.sm),
         ],
       ),
     );

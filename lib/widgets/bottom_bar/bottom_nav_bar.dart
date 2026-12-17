@@ -1,6 +1,6 @@
 ﻿import 'package:tibi/helpers/theme/app_colors.dart';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 
 const Color _kOrange     = Color(0xFFF27F22);
