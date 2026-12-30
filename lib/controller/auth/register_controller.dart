@@ -119,7 +119,6 @@ class RegisterController extends GetxController {
         Get.delete<LoginController>(force: true);
         Get.offAllNamed('/login');
       } else if (response != null) {
-        // Erreur API — on affiche un message précis selon le problème identifié
         final rawMsg = response['message']?.toString() ?? '';
         appSnackbar(
           heading: "Échec de l'inscription",
@@ -127,7 +126,6 @@ class RegisterController extends GetxController {
           snackbarState: SnackbarState.danger,
         );
       } else {
-        // Pas de réponse — erreur réseau
         appSnackbar(
           heading: "Erreur",
           message: "Connexion impossible. Vérifiez votre connexion internet.",
@@ -154,7 +152,6 @@ class RegisterController extends GetxController {
   String _parseRegisterError(String rawMsg) {
     final msg = rawMsg.toLowerCase();
 
-    // Email déjà utilisé
     if (msg.contains('email') &&
         (msg.contains('exist') ||
             msg.contains('already') ||
@@ -163,7 +160,6 @@ class RegisterController extends GetxController {
       return "Cette adresse email est déjà utilisée. Essayez de vous connecter.";
     }
 
-    // Numéro de téléphone déjà utilisé
     if ((msg.contains('phone') ||
             msg.contains('téléphone') ||
             msg.contains('numero') ||

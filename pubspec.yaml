@@ -74,6 +74,7 @@ dependencies:
   media_kit_video: ^1.2.4
   media_kit_libs_video: ^1.0.7
   # ffmpeg_kit_flutter_min: any
+  package_info_plus: ^9.0.1
   bugora_flutter:
     git:
       url: https://gitlab.com/bugora/bugora-flutter.git
