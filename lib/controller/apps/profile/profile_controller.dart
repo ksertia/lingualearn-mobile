@@ -1,7 +1,6 @@
-﻿import 'dart:convert';
-
 import 'package:dio/dio.dart' as dio;
 import 'package:tibi/controller/my_controller.dart';
+import 'package:tibi/controller/apps/session_controller.dart';
 import 'package:tibi/helpers/extensions/string.dart';
 import 'package:tibi/helpers/services/auth_services.dart';
 import 'package:tibi/helpers/services/error_handling.dart';
@@ -15,9 +14,7 @@ import 'package:tibi/helpers/my_widgets/my_text_utils.dart';
 import 'package:tibi/models/enumaration_model.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get_rx/src/rx_types/rx_types.dart';
-import 'package:get/route_manager.dart';
-import 'package:http_parser/http_parser.dart';
+import 'package:get/get.dart' hide Trans;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
@@ -98,8 +95,6 @@ class ProfileController extends MyController {
         .enumerationsModel);
   }
 
-
-
   void onChangedFilledChecked(bool? value) {
     filled = value ?? filled;
 
@@ -167,84 +162,55 @@ class ProfileController extends MyController {
     required String phone,
     required String firstName,
     required String lastName,
-    required String countryID,
-    required String dateOfBirth,
     required String email,
-    required String address,
-    required String idProofType,
-    required String idProofNumber,
-    required String gender,
-    required String countryId,
-    PlatformFile? profilePhoto,
-    bool discoverable = false,
-    String? avatarPreference,
   }) async {
     try {
       loadingUpdate(true);
       Map<String, dynamic>? response = await ProfileService.updateProfileData(
-          data: dio.FormData.fromMap((profilePhoto != null)
-              ? {
-                  "avatar": await dio.MultipartFile.fromFile(
-                      '${profilePhoto.path}',
-                      filename: '${profilePhoto.path?.split("/").last}',
-                      contentType: MediaType('image', 'png')),
-                  "data": dio.MultipartFile.fromString(
-                      jsonEncode({
-                        "email": email,
-                        "lastName": lastName,
-                        "firstName": firstName,
-                        "birthdate": dateOfBirth,
-                        "countryId": countryId,
-                        "gender": gender,
-                        "discoverable": discoverable,
-                        "preferences": {
-                          "misc": {
-                            "additionalProp1": {
-                              "avatar": avatarPreference ?? ""
-                            },
-                          }
-                        }
-                      }),
-                      contentType: MediaType('application', 'json')),
-                }
-              : {
-                  "data": dio.MultipartFile.fromString(
-                      jsonEncode({
-                        "email": email,
-                        "lastName": lastName,
-                        "firstName": firstName,
-                        "birthdate": dateOfBirth,
-                        "countryId": countryId,
-                        "gender": gender,
-                        "discoverable": discoverable,
-                        "preferences": {
-                          "misc": {
-                            "additionalProp1": {
-                              "avatar": avatarPreference ?? ""
-                            },
-                          }
-                        }
-                      }),
-                      contentType: MediaType('application', 'json')),
-                }));
+        data: {
+          "firstName": firstName,
+          "lastName": lastName,
+          "email": email,
+          "phone": phone,
+        },
+      );
 
-      if (response?['returnStatus'] == "OK") {
-        loadingUpdate(false);
-        await LocalStorage.setUserName(
-            "${response?["data"]["firstName"]} ${response?["data"]["lastName"]}");
-        appSnackbar(
-          heading: response?["returnDetail"],
-          message: "Profile Update Successfully",
-        );
+      if (response?['success'] == true || response?['returnStatus'] == "OK") {
+        final fullName = '$firstName $lastName'.trim();
+        await LocalStorage.setUserName(fullName);
+        await LocalStorage.setEmail(email);
+        await LocalStorage.setPhoneNumber(phone);
+
+        if (Get.isRegistered<SessionController>()) {
+          final session = Get.find<SessionController>();
+          final user = session.user;
+          if (user != null) {
+            session.user = user.copyWith(
+              firstName: firstName,
+              lastName: lastName,
+              email: email,
+              phone: phone,
+            );
+            session.update();
+          }
+        }
+
         return true;
       } else {
-        loadingUpdate(false);
+        appSnackbar(
+          heading: "Erreur",
+          message: response?['message']?.toString() ??
+              response?['returnDetail']?.toString() ??
+              "Impossible de mettre à jour le profil.",
+          snackbarState: SnackbarState.warning,
+        );
         return false;
       }
     } on dio.DioException catch (e) {
-      loadingUpdate(false);
       letMeHandleAllErrors(e);
       return false;
+    } finally {
+      loadingUpdate(false);
     }
   }
 

@@ -1,4 +1,4 @@
-﻿import 'package:flutter/cupertino.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tibi/helpers/localizations/language.dart';
 import 'package:tibi/helpers/services/auth_services.dart';
@@ -28,10 +28,14 @@ class LocalStorage {
   static const String _notification = "notification";
   static const String _pendingLoginInfo = "pending_login_info";
   static const String _pendingLoginExpiry = "pending_login_expiry";
+  static const String _loginFailedAttempts = "login_failed_attempts";
+  static const String _loginLockoutUntil = "login_lockout_until";
 
   // Durée pendant laquelle les identifiants saisis à l'inscription restent
   // proposés au pré-remplissage du formulaire de connexion.
   static const Duration pendingLoginTtl = Duration(minutes: 15);
+  static const int maxLoginFailedAttempts = 5;
+  static const Duration loginLockoutDuration = Duration(minutes: 10);
 
   static const String _vientDeLaDecouverteKey = "vient_de_la_decouverte";
   static const String _selectedLevelIdKey = "selected_level_id";
@@ -52,7 +56,6 @@ class LocalStorage {
     _preferencesInstance = await SharedPreferences.getInstance();
     await initData();
   }
-
 
 // Dans ton fichier local_storage.dart
 
@@ -192,7 +195,6 @@ class LocalStorage {
 
   static ValueNotifier<String> themeNotifier = ValueNotifier("Light");
 
-
   static Future<bool> setTheme(String theme) {
     return preferences.setString(_theme, theme);
   }
@@ -277,6 +279,37 @@ class LocalStorage {
     await preferences.remove(_pendingLoginInfo);
     await preferences.remove(_password);
     await preferences.remove(_pendingLoginExpiry);
+  }
+
+  static int getLoginFailedAttempts() {
+    return preferences.getInt(_loginFailedAttempts) ?? 0;
+  }
+
+  static Future<void> setLoginFailedAttempts(int attempts) {
+    return preferences.setInt(_loginFailedAttempts, attempts);
+  }
+
+  static DateTime? getLoginLockoutUntil() {
+    final timestamp = preferences.getInt(_loginLockoutUntil);
+    return timestamp == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(timestamp);
+  }
+
+  static Future<void> setLoginLockoutUntil(DateTime? until) async {
+    if (until == null) {
+      await preferences.remove(_loginLockoutUntil);
+      return;
+    }
+    await preferences.setInt(
+      _loginLockoutUntil,
+      until.millisecondsSinceEpoch,
+    );
+  }
+
+  static Future<void> clearLoginAttempts() async {
+    await preferences.remove(_loginFailedAttempts);
+    await preferences.remove(_loginLockoutUntil);
   }
 
   static Future<bool> setNotification(List<String> notification) {

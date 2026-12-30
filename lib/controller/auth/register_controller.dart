@@ -1,4 +1,4 @@
-﻿import 'package:tibi/helpers/services/auth_services.dart';
+import 'package:tibi/helpers/services/auth_services.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:dio/dio.dart';
@@ -14,11 +14,46 @@ class RegisterController extends GetxController {
   final TextEditingController phone = TextEditingController();
   final TextEditingController password = TextEditingController();
   final TextEditingController confirmPassword = TextEditingController();
-  final TextEditingController referralCode   = TextEditingController();
+  final TextEditingController referralCode = TextEditingController();
 
   RxBool isLoading = false.obs;
-  RxString selectedAccountType = "learner".obs; 
+  final isTermsLoading = false.obs;
+  final hasAcceptedTerms = false.obs;
+  final termsVersion = RxnString();
+  final termsContent = RxnString();
+  final termsUrl = RxnString();
+  final termsLoadError = RxnString();
+  RxString selectedAccountType = "learner".obs;
   bool showPassword = false;
+
+  @override
+  void onInit() {
+    super.onInit();
+    loadTerms();
+  }
+
+  Future<void> loadTerms() async {
+    isTermsLoading(true);
+    termsLoadError.value = null;
+    try {
+      final terms = await AuthService.getTerms();
+      termsVersion.value = terms['version'].toString();
+      termsContent.value = terms['content']?.toString();
+      termsUrl.value = terms['url']?.toString();
+    } on DioException catch (error) {
+      termsLoadError.value = error.response?.data is Map
+          ? error.response?.data['message']?.toString()
+          : 'Impossible de charger les conditions. Vérifiez votre connexion.';
+    } on FormatException catch (error) {
+      termsLoadError.value = error.message;
+    } finally {
+      isTermsLoading(false);
+    }
+  }
+
+  void setTermsAccepted(bool accepted) {
+    hasAcceptedTerms.value = accepted;
+  }
 
   void toggleShowPassword() {
     showPassword = !showPassword;
@@ -32,15 +67,27 @@ class RegisterController extends GetxController {
   Future<void> onRegister() async {
     if (!formKey.currentState!.validate()) return;
 
+    if (!hasAcceptedTerms.value ||
+        termsVersion.value == null ||
+        termsVersion.value!.isEmpty) {
+      appSnackbar(
+        heading: "Conditions requises",
+        message: "Veuillez accepter les conditions d'utilisation.",
+        snackbarState: SnackbarState.warning,
+      );
+      return;
+    }
+
     if (password.text != confirmPassword.text) {
-      appSnackbar(heading: "Erreur", message: "Les mots de passe ne correspondent pas.");
+      appSnackbar(
+          heading: "Erreur",
+          message: "Les mots de passe ne correspondent pas.");
       return;
     }
 
     isLoading.value = true;
 
     try {
-  
       final Map<String, dynamic> userData = {
         "firstName": firstName.text.trim(),
         "lastName": lastName.text.trim(),
@@ -50,7 +97,10 @@ class RegisterController extends GetxController {
         "accountType": selectedAccountType.value,
         "username": null,
         "parentId": null,
-        "referralCode": referralCode.text.trim().isEmpty ? null : referralCode.text.trim().toUpperCase(),
+        "referralCode": referralCode.text.trim().isEmpty
+            ? null
+            : referralCode.text.trim().toUpperCase(),
+        "termsVersion": termsVersion.value,
       };
 
       final response = await AuthService.registerUser(userData);
@@ -85,9 +135,15 @@ class RegisterController extends GetxController {
         );
       }
     } on DioException catch (_) {
-      appSnackbar(heading: "Erreur", message: "Problème de connexion au serveur.", snackbarState: SnackbarState.danger);
+      appSnackbar(
+          heading: "Erreur",
+          message: "Problème de connexion au serveur.",
+          snackbarState: SnackbarState.danger);
     } catch (e) {
-      appSnackbar(heading: "Erreur", message: "Une erreur technique est survenue.", snackbarState: SnackbarState.danger);
+      appSnackbar(
+          heading: "Erreur",
+          message: "Une erreur technique est survenue.",
+          snackbarState: SnackbarState.danger);
     } finally {
       if (!isClosed) isLoading.value = false;
     }

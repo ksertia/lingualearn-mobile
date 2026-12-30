@@ -39,7 +39,7 @@ const _kCorrectLines = [
 const _kWrongLines = [
   'Presque ! Retiens bien celle-ci.',
   'Pas grave, c\'est comme ça qu\'on apprend !',
-  'Oups ! La bonne réponse est en vert.',
+  'Oups ! presque !',
 ];
 
 Color _darken(Color c, [double amount = 0.18]) {
@@ -75,7 +75,8 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
   bool _finished = false;
   int _index = 0;
 
-  bool _revealed = false; // carte mot/expression : forme en langue cible affichée
+  bool _revealed =
+      false; // carte mot/expression : forme en langue cible affichée
   int? _selectedOption; // carte quiz : réponse choisie
   // Carte « Traduis cette phrase » : banque de mots mélangée (bonne réponse +
   // pièges) et indices des mots posés, dans l'ordre choisi par l'apprenant.
@@ -209,25 +210,6 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
       : 'Coucou ! Moi, c\'est ${_host.name}. Ensemble, on va '
           '${_session!.title.toLowerCase()} en ${widget.languageName} !';
 
-  // « Aujourd'hui » ouvre la session, puis on enchaîne « Maintenant » /
-  // « Ensuite », et « Et pour finir » sur la dernière carte à apprendre.
-  String _learnLine(StandardItem item) {
-    final fr = item.translation ?? '';
-    final cards = _session!.items
-        .where((i) => !i.type.isExercise)
-        .toList();
-    final pos = cards.indexWhere((i) => i.id == item.id);
-    final String opening;
-    if (pos <= 0) {
-      opening = 'Aujourd\'hui';
-    } else if (pos == cards.length - 1) {
-      opening = 'Et pour finir';
-    } else {
-      opening = pos.isOdd ? 'Maintenant' : 'Ensuite';
-    }
-    return '$opening, tu vas apprendre à dire : $fr.';
-  }
-
   String get _finishedMessage {
     final quizCount = _session!.quizCount;
     final ratio = quizCount == 0 ? 1.0 : _correctAnswers / quizCount;
@@ -250,7 +232,7 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
     } else if (_isTranslate) {
       _speak(_answered ? _feedbackLine : _translatePrompt(_current));
     } else {
-      _speak(_learnLine(_current));
+      _speak(_current.translation ?? '');
     }
   }
 
@@ -277,7 +259,8 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
   List<String> get _bankWords {
     if (_bankItemId != _current.id) {
       _bankItemId = _current.id;
-      _bank = [..._current.answerWords, ..._current.distractors]..shuffle(_random);
+      _bank = [..._current.answerWords, ..._current.distractors]
+        ..shuffle(_random);
     }
     return _bank;
   }
@@ -321,10 +304,10 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
     _speak(_feedbackLine);
   }
 
-  // Découverte du mot : « Bonsoir en mooré, c'est : » puis le mot lui-même,
+  // Découverte du mot : « En mooré, c'est : » puis le mot lui-même,
   // par son enregistrement s'il existe, sinon lu par la voix française.
   Future<void> _speakReveal(StandardItem item) async {
-    final intro = _revealIntro(item);
+    final intro = _revealIntro();
     final url = item.audioUrl ?? '';
     if (url.isEmpty) {
       _speak('$intro ${_ttsFriendly(item.term ?? '')}');
@@ -336,19 +319,7 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
     _playAudio(url);
   }
 
-  // « Bonjour (le matin) » → « Bonjour, le matin, en mooré, c'est : ».
-  // Les précisions purement numériques (« un (1) ») ne sont pas lues.
-  String _revealIntro(StandardItem item) {
-    final fr = item.translation ?? '';
-    final match = RegExp(r'^(.*?)\s*\(([^)]*)\)\s*$').firstMatch(fr);
-    var spoken = fr;
-    if (match != null) {
-      final base = match.group(1)!;
-      final detail = match.group(2)!.trim();
-      spoken = RegExp(r'^\d+$').hasMatch(detail) ? base : '$base, $detail,';
-    }
-    return '$spoken en ${widget.languageName}, c\'est :';
-  }
+  String _revealIntro() => 'En ${widget.languageName}, c\'est :';
 
   // Remplace les lettres propres aux langues locales par leur son le plus
   // proche en français, pour que la voix française les lise sans les épeler.
@@ -377,8 +348,7 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
       _correctAnswers = 0;
     });
     try {
-      final session =
-          await StandardContentService.getNextSession(
+      final session = await StandardContentService.getNextSession(
         languageId: widget.languageId,
         languageName: widget.languageName,
       );
@@ -402,8 +372,9 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
   bool get _isTranslate => _current.type == StandardItemType.translate;
   bool get _isExercise => _current.type.isExercise;
   bool get _answered => _isTranslate ? _checked : _selectedOption != null;
-  bool get _isCorrect =>
-      _isTranslate ? _translateCorrect : _selectedOption == _current.answerIndex;
+  bool get _isCorrect => _isTranslate
+      ? _translateCorrect
+      : _selectedOption == _current.answerIndex;
   // Une seule mascotte par session (du début à la fin), choisie de façon
   // stable à partir de l'id de la session : elle change d'une session à l'autre.
   _Host get _host {
@@ -411,6 +382,7 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
     final seed = id.codeUnits.fold<int>(0, (a, c) => a + c);
     return _kHosts[seed % _kHosts.length];
   }
+
   bool get _stepDone => _isExercise ? _answered : _revealed;
 
   void _start() {
@@ -456,7 +428,8 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
       _speakCurrent();
       return;
     }
-    await StandardContentService.markSessionCompleted(languageId: widget.languageId);
+    await StandardContentService.markSessionCompleted(
+        languageId: widget.languageId);
     if (!mounted) return;
     SoundService.playCelebration();
     setState(() => _finished = true);
@@ -497,7 +470,12 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
                   maxBlastForce: 18,
                   minBlastForce: 6,
                   gravity: 0.25,
-                  colors: [_host.color, _kOrange, const Color(0xFFFFB800), _kGreen],
+                  colors: [
+                    _host.color,
+                    _kOrange,
+                    const Color(0xFFFFB800),
+                    _kGreen
+                  ],
                 ),
               ),
             ],
@@ -529,7 +507,8 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
                   position: Tween<Offset>(
                     begin: const Offset(0.12, 0),
                     end: Offset.zero,
-                  ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+                  ).animate(CurvedAnimation(
+                      parent: anim, curve: Curves.easeOutCubic)),
                   child: child,
                 ),
               ),
@@ -616,7 +595,9 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
                     _infoChip(context, Icons.style_rounded,
                         '$cards carte${cards > 1 ? 's' : ''}', _host.color),
                     if (s.quizCount > 0)
-                      _infoChip(context, Icons.quiz_rounded,
+                      _infoChip(
+                          context,
+                          Icons.quiz_rounded,
                           '${s.quizCount} exercice${s.quizCount > 1 ? 's' : ''}',
                           _kGreen),
                   ],
@@ -637,7 +618,8 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
     );
   }
 
-  Widget _infoChip(BuildContext context, IconData icon, String label, Color color) {
+  Widget _infoChip(
+      BuildContext context, IconData icon, String label, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       decoration: BoxDecoration(
@@ -703,7 +685,8 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.star_rounded, color: Color(0xFFFFB800), size: 18),
+                const Icon(Icons.star_rounded,
+                    color: Color(0xFFFFB800), size: 18),
                 const SizedBox(width: 3),
                 Text(
                   '$_correctAnswers',
@@ -736,7 +719,8 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
   Widget _closeButton(BuildContext context) {
     return IconButton(
       onPressed: _close,
-      icon: Icon(Icons.close_rounded, color: AppColors.textSecondary(context), size: 26),
+      icon: Icon(Icons.close_rounded,
+          color: AppColors.textSecondary(context), size: 26),
     );
   }
 
@@ -912,15 +896,18 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
           ),
         ),
         const SizedBox(height: 18),
-        ...List.generate(item.options.length, (i) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _buildOption(context, item, i, h.color),
-            )),
+        ...List.generate(
+            item.options.length,
+            (i) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _buildOption(context, item, i, h.color),
+                )),
       ],
     );
   }
 
-  Widget _buildOption(BuildContext context, StandardItem item, int i, Color hostColor) {
+  Widget _buildOption(
+      BuildContext context, StandardItem item, int i, Color hostColor) {
     Color border = AppColors.divider(context);
     Color fill = AppColors.card(context);
     Color letterBg = hostColor.withValues(alpha: 0.12);
@@ -1103,7 +1090,8 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
               height: lineHeight,
               decoration: BoxDecoration(
                 border: Border(
-                  bottom: BorderSide(color: AppColors.divider(context), width: 1.5),
+                  bottom:
+                      BorderSide(color: AppColors.divider(context), width: 1.5),
                 ),
               ),
             ),
@@ -1198,7 +1186,9 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
             Row(
               children: [
                 Icon(
-                  _isCorrect ? Icons.celebration_rounded : Icons.lightbulb_rounded,
+                  _isCorrect
+                      ? Icons.celebration_rounded
+                      : Icons.lightbulb_rounded,
                   color: color,
                   size: 24,
                 ),
@@ -1457,7 +1447,9 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const QuizMascotSelector(
-                      questionIndex: 0, mood: QuizMascotMood.incorrect, size: 110),
+                      questionIndex: 0,
+                      mood: QuizMascotMood.incorrect,
+                      size: 110),
                   const SizedBox(height: 16),
                   Text(
                     'Oups, impossible de charger la session.',
@@ -1469,7 +1461,8 @@ class _StandardSessionPageState extends State<StandardSessionPage> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  _PushButton(label: 'Réessayer', color: _kOrange, onTap: _load),
+                  _PushButton(
+                      label: 'Réessayer', color: _kOrange, onTap: _load),
                 ],
               ),
             ),
@@ -1501,7 +1494,8 @@ class _SpeechBubble extends StatelessWidget {
         if (tailOnTop)
           CustomPaint(
             size: const Size(28, 14),
-            painter: _TailPainter(fill: bg, stroke: color.withValues(alpha: 0.45)),
+            painter:
+                _TailPainter(fill: bg, stroke: color.withValues(alpha: 0.45)),
           ),
         Transform.translate(
           offset: const Offset(0, -1.5),
@@ -1511,7 +1505,8 @@ class _SpeechBubble extends StatelessWidget {
             decoration: BoxDecoration(
               color: bg,
               borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: color.withValues(alpha: 0.45), width: 1.8),
+              border:
+                  Border.all(color: color.withValues(alpha: 0.45), width: 1.8),
               boxShadow: [
                 BoxShadow(
                   color: color.withValues(alpha: 0.16),

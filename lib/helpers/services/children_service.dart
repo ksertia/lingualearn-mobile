@@ -1,4 +1,5 @@
-﻿import 'package:dio/dio.dart';
+import 'package:dio/dio.dart';
+import 'package:tibi/controller/apps/session_controller.dart';
 import 'package:tibi/helpers/constant/app_constant.dart';
 import 'package:tibi/models/child_model.dart';
 import 'package:tibi/models/children_response_model.dart';
@@ -28,43 +29,21 @@ class ChildrenService {
       ),
     );
 
-  static Future<List<ChildModel>?> getMyChildren({
-    String? token,
-  }) async {
-    try {
-      final options = Options(
-        headers: {
-          if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
-        },
+  static Future<List<ChildModel>> getMyChildren() async {
+    final response =
+        await Get.find<SessionController>().dio.get('/users/my-children');
+
+    if ((response.statusCode == 200 || response.statusCode == 201) &&
+        response.data is Map) {
+      final result = ChildrenResponseModel.fromJson(
+        Map<String, dynamic>.from(response.data as Map),
       );
-
-      final response = await dio.get(
-        '/users/my-children',
-        options: options,
-      );
-
-      if ((response.statusCode == 200 || response.statusCode == 201) &&
-          response.data != null) {
-        final data = response.data;
-
-        if (data is Map<String, dynamic>) {
-          return ChildrenResponseModel.fromJson(data).data;
-        }
-
-        if (data is Map) {
-          return ChildrenResponseModel.fromJson(
-            Map<String, dynamic>.from(data),
-          ).data;
-        }
-      }
-
-      return null;
-    } on DioException catch (e) {
-      _handleDioError(e, 'GetMyChildren');
-      return null;
-    } catch (_) {
-      return null;
+      if (result.success) return result.data;
     }
+
+    throw const FormatException(
+      'La réponse de la liste des comptes enfants est invalide.',
+    );
   }
 
   static Future<Map<String, dynamic>?> createChild(
@@ -77,7 +56,8 @@ class ChildrenService {
 
       final options = Options(
         headers: {
-          if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+          if (token != null && token.isNotEmpty)
+            'Authorization': 'Bearer $token',
         },
       );
 
@@ -102,6 +82,18 @@ class ChildrenService {
     } catch (_) {
       return null;
     }
+  }
+
+  static Future<bool> resetChildPassword({
+    required String childId,
+    required String newPassword,
+  }) async {
+    final response = await Get.find<SessionController>().dio.patch(
+      '/auth/children/$childId/reset-password',
+      data: {'newPassword': newPassword},
+    );
+
+    return response.statusCode == 200;
   }
 
   static void _handleDioError(DioException e, String method) {

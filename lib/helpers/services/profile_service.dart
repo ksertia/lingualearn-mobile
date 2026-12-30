@@ -5,18 +5,17 @@ import 'package:tibi/helpers/constant/app_constant.dart';
 import 'package:tibi/helpers/logger/logger.dart';
 import 'package:tibi/helpers/remote/api_service.dart';
 import 'package:tibi/helpers/services/error_handling.dart';
-import 'package:tibi/helpers/storage/local_storage.dart';
 
 class ProfileService {
   /// ************************* Update Profile Data *************************///
   static Future<Map<String, dynamic>?> updateProfileData(
-      {required FormData data}) async {
+      {required Map<String, dynamic> data}) async {
     try {
       final Response<Map<String, dynamic>?> response = await APIService.put(
-          forcedBaseUrl: AppConstant.baseURl_,
-          path:
-              "${AppConstant.users}/${LocalStorage.getUserID() ?? ""}/${AppConstant.profile}",
-          data: data);
+        forcedBaseUrl: AppConstant.baseURl,
+        path: '/users/me',
+        mapData: data,
+      );
       if (response.statusCode == 200) {
         return response.data;
       }

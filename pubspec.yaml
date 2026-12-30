@@ -74,6 +74,10 @@ dependencies:
   media_kit_video: ^1.2.4
   media_kit_libs_video: ^1.0.7
   # ffmpeg_kit_flutter_min: any
+  # bugora_flutter:
+  #   git:
+  #     url: https://gitlab.com/bugora/bugora-flutter.git
+  #     ref: sdk-v0.2.1
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is

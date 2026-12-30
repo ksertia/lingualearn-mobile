@@ -42,9 +42,12 @@ class ChildProgressLanguageModel {
     final val = raw is num ? raw.toDouble() : double.tryParse('$raw') ?? 0;
 
     return ChildProgressLanguageModel(
-      id: (json['id'] ?? '').toString(),
-      name: json['name']?.toString(),
-      code: json['code']?.toString(),
+      id: (json['languageId'] ?? json['id'] ?? '').toString(),
+      name: (json['name'] ??
+              json['languageName'] ??
+              (json['language'] is String ? json['language'] : null))
+          ?.toString(),
+      code: (json['code'] ?? json['languageCode'])?.toString(),
       flagUrl: json['flagUrl']?.toString(),
       status: json['status']?.toString(),
       progressPercentage: val,
@@ -109,8 +112,17 @@ class ChildProgressItemModel {
   });
 
   factory ChildProgressItemModel.fromJson(Map<String, dynamic> json) {
-    final languageJson = json['language'];
-    final levelJson = json['level'];
+    final nestedLanguage = json['language'];
+    final languageJson = nestedLanguage is Map
+        ? nestedLanguage
+        : json['languageId'] != null ||
+                (json['id'] != null &&
+                    (json['name'] != null ||
+                        json['languageName'] != null ||
+                        json['code'] != null))
+            ? json
+            : null;
+    final levelJson = json['level'] ?? json['currentLevel'];
 
     return ChildProgressItemModel(
       language: languageJson is Map<String, dynamic>
@@ -160,12 +172,28 @@ class ChildProgressResponseModel {
           );
         }
       }
-    } else if (dataJson is Map<String, dynamic>) {
-      items.add(ChildProgressItemModel.fromJson(dataJson));
     } else if (dataJson is Map) {
-      items.add(
-        ChildProgressItemModel.fromJson(Map<String, dynamic>.from(dataJson)),
-      );
+      final dataMap = Map<String, dynamic>.from(dataJson);
+      final languagesJson = dataMap['languages'];
+      if (languagesJson is List) {
+        for (final language in languagesJson) {
+          if (language is Map<String, dynamic>) {
+            items.add(ChildProgressItemModel.fromJson(language));
+          } else if (language is Map) {
+            items.add(
+              ChildProgressItemModel.fromJson(
+                Map<String, dynamic>.from(language),
+              ),
+            );
+          }
+        }
+      } else if (dataMap.containsKey('language') ||
+          dataMap.containsKey('languageId')) {
+        items.add(ChildProgressItemModel.fromJson(dataMap));
+      } else if (dataMap.containsKey('id') &&
+          (dataMap.containsKey('name') || dataMap.containsKey('code'))) {
+        items.add(ChildProgressItemModel.fromJson(dataMap));
+      }
     }
 
     return ChildProgressResponseModel(

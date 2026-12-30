@@ -4,8 +4,7 @@ import '../../controller/auth/login_controller.dart';
 import '../../helpers/storage/local_storage.dart';
 import '../../helpers/theme/app_colors.dart';
 
-const Color _kOrange     = Color(0xFFF27F22);
-
+const Color _kOrange = Color(0xFFF27F22);
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -219,7 +218,8 @@ class _LoginPageState extends State<LoginPage> {
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14)),
                             ),
-                            onPressed: controller.isLoading.value
+                            onPressed: controller.isLoading.value ||
+                                    controller.lockoutRemainingSeconds.value > 0
                                 ? null
                                 : () => controller.onLogin(),
                             child: controller.isLoading.value
@@ -240,6 +240,25 @@ class _LoginPageState extends State<LoginPage> {
                                   ),
                           )),
                     ),
+                    Obx(() {
+                      final seconds = controller.lockoutRemainingSeconds.value;
+                      if (seconds <= 0) return const SizedBox.shrink();
+                      final minutes = (seconds + 59) ~/ 60;
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Center(
+                          child: Text(
+                            'Trop de tentatives. Réessayez dans $minutes minute(s).',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.redAccent,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
                     const SizedBox(height: 28),
                     Row(
                       children: [

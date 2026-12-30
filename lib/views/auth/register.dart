@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../controller/auth/register_controller.dart';
 import '../../helpers/theme/app_colors.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-const Color _kOrange     = Color(0xFFF27F22);
-
+const Color _kOrange = Color(0xFFF27F22);
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -126,7 +126,7 @@ class _RegisterPageState extends State<RegisterPage>
                               height: 5,
                               decoration: BoxDecoration(
                                 color: i < currentStep
-                                    ?  Colors.white
+                                    ? Colors.white
                                     : i == currentStep
                                         ? Colors.white
                                         : Colors.white.withValues(alpha: 0.35),
@@ -185,11 +185,9 @@ class _RegisterPageState extends State<RegisterPage>
               ),
             ),
           ),
-
           Expanded(
             child: SingleChildScrollView(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
               child: Form(
                 key: controller.formKey,
                 child: FadeTransition(
@@ -199,7 +197,6 @@ class _RegisterPageState extends State<RegisterPage>
               ),
             ),
           ),
-
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             child: Row(
@@ -224,32 +221,38 @@ class _RegisterPageState extends State<RegisterPage>
                   const SizedBox(width: 14),
                 ],
                 Expanded(
-                  child: Obx(() => ElevatedButton(
-                        onPressed:
-                            controller.isLoading.value ? null : nextStep,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _kOrange,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14)),
-                        ),
-                        child: controller.isLoading.value
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                    color: _kOrange, strokeWidth: 2),
-                              )
-                            : Text(
-                                currentStep == 1 ? "S'inscrire" : "Suivant",
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                  child: Obx(() {
+                    final termsAccepted = controller.hasAcceptedTerms.value &&
+                        controller.termsVersion.value?.isNotEmpty == true;
+                    final isDisabled = controller.isLoading.value ||
+                        (currentStep == 1 && !termsAccepted);
+                    return ElevatedButton(
+                      onPressed: isDisabled ? null : nextStep,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _kOrange,
+                        disabledBackgroundColor: Colors.grey.shade400,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: controller.isLoading.value
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                  color: _kOrange, strokeWidth: 2),
+                            )
+                          : Text(
+                              currentStep == 1 ? "S'inscrire" : "Suivant",
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
                               ),
-                      )),
+                            ),
+                    );
+                  }),
                 ),
               ],
             ),
@@ -265,8 +268,8 @@ class _RegisterPageState extends State<RegisterPage>
                 children: [
                   Text(
                     "Déjà un compte ?  ",
-                    style:
-                        TextStyle(color: AppColors.textSecondary(context), fontSize: 14),
+                    style: TextStyle(
+                        color: AppColors.textSecondary(context), fontSize: 14),
                   ),
                   GestureDetector(
                     onTap: () => Get.toNamed('/login'),
@@ -367,7 +370,9 @@ class _RegisterPageState extends State<RegisterPage>
           ),
           validator: (v) {
             if (v == null || v.isEmpty) return "Obligatoire";
-            if (v != controller.password.text) return "Mots de passe différents";
+            if (v != controller.password.text) {
+              return "Mots de passe différents";
+            }
             return null;
           },
         ),
@@ -405,7 +410,8 @@ class _RegisterPageState extends State<RegisterPage>
                   ),
                   const SizedBox(width: 6),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
                       color: const Color(0xFFDCFCE7),
                       borderRadius: BorderRadius.circular(20),
@@ -442,8 +448,162 @@ class _RegisterPageState extends State<RegisterPage>
             ],
           ),
         ),
+        const SizedBox(height: 20),
+        _buildTermsAcceptance(),
       ],
     );
+  }
+
+  Widget _buildTermsAcceptance() {
+    return Obx(() {
+      if (controller.isTermsLoading.value) {
+        return const Row(
+          children: [
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: _kOrange,
+              ),
+            ),
+            SizedBox(width: 12),
+            Text('Chargement des conditions...'),
+          ],
+        );
+      }
+
+      if (controller.termsVersion.value == null) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              controller.termsLoadError.value ??
+                  'Les conditions sont indisponibles.',
+              style: TextStyle(
+                color: AppColors.textSecondary(context),
+                fontSize: 13,
+              ),
+            ),
+            TextButton(
+              onPressed: controller.loadTerms,
+              child: const Text('Réessayer'),
+            ),
+          ],
+        );
+      }
+
+      final canOpenTerms =
+          (controller.termsContent.value?.trim().isNotEmpty ?? false) ||
+              (controller.termsUrl.value?.trim().isNotEmpty ?? false);
+
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Checkbox(
+            value: controller.hasAcceptedTerms.value,
+            activeColor: _kOrange,
+            onChanged: (value) => controller.setTermsAccepted(value ?? false),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Wrap(
+                children: [
+                  Text(
+                    "J'accepte les ",
+                    style: TextStyle(
+                      color: AppColors.textPrimary(context),
+                      fontSize: 14,
+                    ),
+                  ),
+                  if (canOpenTerms)
+                    InkWell(
+                      onTap: _openTerms,
+                      child: const Text(
+                        "conditions d'utilisation",
+                        style: TextStyle(
+                          color: _kOrange,
+                          fontSize: 14,
+                          decoration: TextDecoration.underline,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    )
+                  else
+                    Text(
+                      "conditions d'utilisation",
+                      style: TextStyle(
+                        color: AppColors.textPrimary(context),
+                        fontSize: 14,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+      );
+    });
+  }
+
+  Future<void> _openTerms() async {
+    final content = controller.termsContent.value;
+    if (content != null && content.trim().isNotEmpty) {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (sheetContext) => Container(
+          height: MediaQuery.of(sheetContext).size.height * 0.8,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: AppColors.card(sheetContext),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "Conditions d'utilisation — version "
+                "${controller.termsVersion.value}",
+                style: TextStyle(
+                  color: AppColors.textPrimary(sheetContext),
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Text(
+                    content,
+                    style: TextStyle(
+                      color: AppColors.textPrimary(sheetContext),
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      return;
+    }
+
+    final url = controller.termsUrl.value;
+    final uri = url == null ? null : Uri.tryParse(url);
+    if (uri != null && await launchUrl(uri)) return;
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Le texte des conditions n'est pas disponible."),
+        ),
+      );
+    }
   }
 
   Widget _buildField({

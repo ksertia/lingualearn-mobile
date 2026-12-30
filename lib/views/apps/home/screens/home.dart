@@ -1,4 +1,5 @@
-﻿import 'package:dio/dio.dart';
+import 'package:dio/dio.dart';
+import 'dart:async';
 import 'package:tibi/controller/apps/langue/langue_controller.dart';
 import 'package:tibi/controller/apps/moduls/home_controller.dart';
 import 'package:tibi/controller/apps/session_controller.dart';
@@ -28,10 +29,9 @@ import 'package:tibi/widgets/mascots/zaki_mascot.dart';
 import '../../../../controller/apps/settings/settings_controller.dart';
 import '../../../../controller/apps/notifications/notification_controller.dart';
 
-
 const _kGreen = Color(0xFF188329);
 const _kGreenDark = Color(0xFF0F5C1C);
-const Color _kOrange     = Color(0xFFF27F22);
+const Color _kOrange = Color(0xFFF27F22);
 
 const _kLangColors = [
   [Color(0xFF188329), Color(0xFF0F5C1C)],
@@ -80,6 +80,7 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
 
   bool _isFirstVisit = false;
   int _selectedLearningMode = 0;
+  Timer? _deletionCountdownTimer;
 
   @override
   void initState() {
@@ -89,14 +90,20 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
         ? Get.find<UserProgressController>()
         : Get.put(UserProgressController());
     _languagesCtrl = Get.isRegistered<LanguagesController>()
-      ? Get.find<LanguagesController>()
-      : Get.put(LanguagesController());
+        ? Get.find<LanguagesController>()
+        : Get.put(LanguagesController());
     _notifCtrl = Get.isRegistered<NotificationController>()
         ? Get.find<NotificationController>()
         : Get.put(NotificationController());
     _loadProgressSafe();
     _checkSubscription();
     _initGuide();
+    _deletionCountdownTimer = Timer.periodic(const Duration(hours: 1), (_) {
+      if (!mounted) return;
+      if (controller.user.value?.deletionRequestedAt != null) {
+        setState(() {});
+      }
+    });
   }
 
   Future<void> _initGuide() async {
@@ -111,6 +118,7 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
 
   @override
   void dispose() {
+    _deletionCountdownTimer?.cancel();
     _pageController.dispose();
     super.dispose();
   }
@@ -147,7 +155,8 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
     for (final entry in entries) {
       _loadNextStandardSession(entry.language.id, entry.language.name);
       final levelId = entry.level.id;
-      if (levelId.isEmpty || _currentThemeByLevel.containsKey(levelId)) continue;
+      if (levelId.isEmpty || _currentThemeByLevel.containsKey(levelId))
+        continue;
       _loadCurrentThemeAndSubTheme(levelId);
     }
   }
@@ -169,15 +178,18 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
   // `entry.level.totalModules/completedModules` de /users/my-progress reste
   // à 0, donc on va chercher la vraie répartition module par module ici.
   void _loadLevelModuleProgress() {
-    final userId =
-        session.userId.value.isNotEmpty ? session.userId.value : (session.user?.id ?? '');
+    final userId = session.userId.value.isNotEmpty
+        ? session.userId.value
+        : (session.user?.id ?? '');
     if (userId.isEmpty) return;
     final entries = progressCtrl.progressList;
     for (final entry in entries) {
       final levelId = entry.level.id;
-      if (levelId.isEmpty || _levelModuleProgressByLevel.containsKey(levelId)) continue;
+      if (levelId.isEmpty || _levelModuleProgressByLevel.containsKey(levelId))
+        continue;
       _levelModuleProgressByLevel[levelId] = null;
-      ProgressionDetailService.getLevelModuleProgress(userId: userId, levelId: levelId)
+      ProgressionDetailService.getLevelModuleProgress(
+              userId: userId, levelId: levelId)
           .then((result) {
         if (!mounted) return;
         setState(() => _levelModuleProgressByLevel[levelId] = result);
@@ -189,16 +201,19 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
   // non terminé (dans l'ordre `index`) ; même règle pour le sous-thème.
   Future<void> _loadCurrentThemeAndSubTheme(String levelId) async {
     _currentThemeByLevel[levelId] = null;
-    final userId =
-        session.userId.value.isNotEmpty ? session.userId.value : (session.user?.id ?? '');
+    final userId = session.userId.value.isNotEmpty
+        ? session.userId.value
+        : (session.user?.id ?? '');
     try {
-      final themes = await _themeService.getThemesByLevel(levelId, userId: userId);
+      final themes =
+          await _themeService.getThemesByLevel(levelId, userId: userId);
       if (themes.isEmpty) return;
       themes.sort((a, b) => a.index.compareTo(b.index));
       if (mounted) setState(() => _themesByLevel[levelId] = themes);
-      final theme = themes.firstWhereOrNull((t) => t.isStarted && !t.isCompleted) ??
-          themes.firstWhereOrNull((t) => !t.isCompleted) ??
-          themes.last;
+      final theme =
+          themes.firstWhereOrNull((t) => t.isStarted && !t.isCompleted) ??
+              themes.firstWhereOrNull((t) => !t.isCompleted) ??
+              themes.last;
       if (!mounted) return;
       setState(() => _currentThemeByLevel[levelId] = theme);
 
@@ -225,8 +240,10 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
       return 'Pas de connexion internet. Vérifie ton réseau.';
     }
     final status = e.response?.statusCode ?? 0;
-    if (status == 401 || status == 403) return 'Session expirée. Reconnecte-toi.';
-    if (status >= 500) return 'Erreur serveur. Réessaie dans quelques instants.';
+    if (status == 401 || status == 403)
+      return 'Session expirée. Reconnecte-toi.';
+    if (status >= 500)
+      return 'Erreur serveur. Réessaie dans quelques instants.';
     return 'Impossible de charger tes données. Réessaie.';
   }
 
@@ -267,41 +284,167 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
         statusBarBrightness: Brightness.dark,
       ),
       child: Scaffold(
-      backgroundColor: AppColors.bg(context),
-      body: SafeArea(
-        top: false,
-        child: RefreshIndicator(
-          onRefresh: () async {
-            await Future.wait([_loadProgressSafe(), _checkSubscription()]);
-          },
-          color: _kGreen,
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            child: Column(
-              children: [
-                _buildHeader(),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 26),
-                      _buildSectionTitleLangue("Mes langues", "Ajouter"),
-                      const SizedBox(height: 14),
-                      _buildLanguageSection(),
-                      const SizedBox(height: 28),
-                      _buildSectionTitle("Ton apprentissage"),
-                      const SizedBox(height: 14),
-                      _buildLearningModes(),
-                    ],
+        backgroundColor: AppColors.bg(context),
+        body: SafeArea(
+          top: false,
+          child: RefreshIndicator(
+            onRefresh: () async {
+              await Future.wait([_loadProgressSafe(), _checkSubscription()]);
+            },
+            color: _kGreen,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: Column(
+                children: [
+                  _buildHeader(),
+                  Obx(() {
+                    final deletionRequestedAt =
+                        controller.user.value?.deletionRequestedAt;
+                    if (deletionRequestedAt == null) {
+                      return const SizedBox.shrink();
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                      child: _buildDeletionNotice(
+                        context,
+                        _remainingDeletionDays(deletionRequestedAt),
+                      ),
+                    );
+                  }),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 26),
+                        _buildSectionTitleLangue("Mes langues", "Ajouter"),
+                        const SizedBox(height: 14),
+                        _buildLanguageSection(),
+                        const SizedBox(height: 28),
+                        _buildSectionTitle("Ton apprentissage"),
+                        const SizedBox(height: 14),
+                        _buildLearningModes(),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        bottomNavigationBar: _buildFixedActionButton(),
+      ),
+    );
+  }
+
+  int _remainingDeletionDays(DateTime requestedAt) {
+    final deadline = requestedAt.toUtc().add(const Duration(days: 30));
+    final remaining = deadline.difference(DateTime.now().toUtc());
+    if (remaining.isNegative) return 0;
+    return (remaining.inMicroseconds / Duration.microsecondsPerDay).ceil();
+  }
+
+  Widget _buildDeletionNotice(BuildContext context, int daysRemaining) {
+    final isDark = AppColors.isDark(context);
+    final foreground =
+        isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C);
+    return Material(
+      color: isDark ? const Color(0xFF451A1A) : const Color(0xFFFEF2F2),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: context.read<NavigationProvider>().goToSettings,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: foreground.withValues(alpha: 0.2)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, color: foreground, size: 19),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  daysRemaining == 0
+                      ? 'Suppression imminente'
+                      : 'Suppression dans $daysRemaining '
+                          '${daysRemaining == 1 ? 'jour' : 'jours'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: foreground,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              ],
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Gérer',
+                style: TextStyle(
+                  color: foreground,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 2),
+              Icon(Icons.chevron_right_rounded, color: foreground, size: 18),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFixedActionButton() {
+    final isStandard = _selectedLearningMode == 0;
+    return SafeArea(
+      top: false,
+      child: Container(
+        color: AppColors.bg(_ctx),
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(15),
+          child: InkWell(
+            onTap: isStandard ? _openStandardMode : _showLanguagePickerSheet,
+            borderRadius: BorderRadius.circular(15),
+            child: Ink(
+              height: 48,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFFF8520), Color(0xFFF26718)],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.28),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: _kOrange.withValues(alpha: 0.2),
+                    blurRadius: 12,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: Center(
+                child: Text(
+                  isStandard ? 'Lancer une session' : 'Voir les thèmes',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
       ),
-    ),
     );
   }
 
@@ -410,7 +553,8 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
                           color: const Color(0xFFF5F5F5),
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
-                            color: const Color(0xFF2F3E4E).withValues(alpha: 0.18),
+                            color:
+                                const Color(0xFF2F3E4E).withValues(alpha: 0.18),
                             width: 1,
                           ),
                         ),
@@ -432,7 +576,8 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
                             decoration: BoxDecoration(
                               color: const Color(0xFFF26B2B),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: Colors.white, width: 1.5),
+                              border:
+                                  Border.all(color: Colors.white, width: 1.5),
                             ),
                             child: Text(
                               count > 99 ? '99+' : '$count',
@@ -487,8 +632,8 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
             children: [
               Expanded(
                 child: _buildStatChip(
-                  Icons.menu_book_rounded,
-                  "Apprends",
+                  Icons.home_rounded,
+                  "Accueil",
                   selected: navigationProvider.currentIndex == 0,
                   onTap: () => navigationProvider.setCurrentIndex(0),
                 ),
@@ -674,7 +819,9 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
             message,
             textAlign: TextAlign.center,
             style: TextStyle(
-                fontSize: 14, color: AppColors.textSecondary(_ctx), height: 1.5),
+                fontSize: 14,
+                color: AppColors.textSecondary(_ctx),
+                height: 1.5),
           ),
           const SizedBox(height: 16),
           ElevatedButton.icon(
@@ -685,8 +832,7 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
               backgroundColor: _kGreen,
               foregroundColor: Colors.white,
               elevation: 0,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14)),
             ),
@@ -697,22 +843,22 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
   }
 
   Widget _buildLangCard(UserProgressEntry entry) {
-    // Progression du niveau = moyenne des progressions de ses thèmes (même
-    // principe que le backend). En repli, tant que les thèmes ne sont pas
-    // chargés : détail module par module puis /users/my-progress.
     final levelThemes = _themesByLevel[entry.level.id];
     final levelModules = _levelModuleProgressByLevel[entry.level.id];
     final int pctInt;
     if (levelThemes != null && levelThemes.isNotEmpty) {
       final sum = levelThemes.fold<num>(
-          0, (acc, t) => acc + (t.progressPercentage ?? (t.isCompleted ? 100 : 0)));
+          0,
+          (acc, t) =>
+              acc + (t.progressPercentage ?? (t.isCompleted ? 100 : 0)));
       pctInt = (sum / levelThemes.length).round().clamp(0, 100);
     } else {
       final int totalModules;
       final int completedModules;
       if (levelModules != null) {
         totalModules = levelModules.modules.length;
-        completedModules = levelModules.modules.where((m) => m.isCompleted).length;
+        completedModules =
+            levelModules.modules.where((m) => m.isCompleted).length;
       } else {
         totalModules = entry.level.totalModules;
         completedModules = entry.level.completedModules;
@@ -791,7 +937,8 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
                     ),
                     const SizedBox(height: 5),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: _kOrange.withValues(alpha: 0.09),
                         borderRadius: BorderRadius.circular(7),
@@ -889,8 +1036,7 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
       decoration: BoxDecoration(
         color: AppColors.card(_ctx),
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(
-            color: _kGreen.withValues(alpha: 0.12), width: 1.5),
+        border: Border.all(color: _kGreen.withValues(alpha: 0.12), width: 1.5),
         boxShadow: [
           BoxShadow(
               color: AppColors.shadow(_ctx),
@@ -920,7 +1066,8 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
           const SizedBox(height: 6),
           Text("Commence par choisir une langue à apprendre",
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textSecondary(_ctx), fontSize: 13)),
+              style: TextStyle(
+                  color: AppColors.textSecondary(_ctx), fontSize: 13)),
           const SizedBox(height: 18),
           ElevatedButton.icon(
             onPressed: _showAddLanguageSheet,
@@ -930,8 +1077,7 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
               backgroundColor: _kOrange,
               foregroundColor: Colors.white,
               elevation: 0,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14)),
             ),
@@ -1005,7 +1151,6 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
     );
   }
 
-
   // ─── Modes d'apprentissage ────────────────────────────────────────────────
   // Standard : contenu poussé session par session, sans liste de thèmes
   // (données moquées pour l'instant, voir StandardContentService).
@@ -1034,7 +1179,9 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
             height: 44,
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF1E4),
+              color: AppColors.isDark(_ctx)
+                  ? AppColors.cardAlt(_ctx)
+                  : const Color(0xFFFFF1E4),
               borderRadius: BorderRadius.circular(24),
             ),
             child: Row(
@@ -1075,30 +1222,19 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
                       description:
                           'TiBi te propose du contenu progressivement, pour t’aider à apprendre à ton rythme.',
                       infoLabel: 'Prochaine session :',
-                      info: nextSession?.title ?? 'Des sessions prêtes à l’emploi',
+                      info: nextSession?.title ??
+                          'Des sessions prêtes à l’emploi',
                       infoDetail: nextSession == null
                           ? null
                           : '${nextSession.estimatedMinutes} min',
-                      cta: 'Lancer une session',
-                      onTap: _openStandardMode,
                     ),
                   )
                 : KeyedSubtree(
                     key: const ValueKey('personalized'),
                     child: _buildModeCard(
-                      leading: Container(
-                        width: 76,
-                        height: 76,
-                        margin: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFDDF2FC),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.account_tree_rounded,
-                          color: Color(0xFF2477A5),
-                          size: 36,
-                        ),
+                      leading: const ZakiMascot(
+                        mood: ZakiMood.happy,
+                        size: ZakiSize.md,
                       ),
                       title: 'Choisis ton parcours',
                       description:
@@ -1108,8 +1244,6 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
                           : 'Parcours disponible :',
                       info: personalizedInfo,
                       infoDetail: null,
-                      cta: 'Voir les thèmes',
-                      onTap: _showLanguagePickerSheet,
                     ),
                   ),
           ),
@@ -1155,15 +1289,18 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 17,
-                  color: isSelected ? Colors.white : AppColors.textPrimary(_ctx)),
+              Icon(icon,
+                  size: 17,
+                  color:
+                      isSelected ? Colors.white : AppColors.textPrimary(_ctx)),
               const SizedBox(width: 7),
               Text(
                 label,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: isSelected ? Colors.white : AppColors.textPrimary(_ctx),
+                  color:
+                      isSelected ? Colors.white : AppColors.textPrimary(_ctx),
                 ),
               ),
             ],
@@ -1180,8 +1317,6 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
     required String infoLabel,
     required String info,
     required String? infoDetail,
-    required String cta,
-    required VoidCallback onTap,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1190,7 +1325,9 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            color: const Color(0xFFEAF7FC),
+            color: AppColors.isDark(_ctx)
+                ? const Color(0xFF1F2933)
+                : const Color(0xFFEAF7FC),
             borderRadius: BorderRadius.circular(17),
           ),
           child: Row(
@@ -1320,47 +1457,6 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
             ],
           ),
         ),
-        const SizedBox(height: 20),
-        Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(15),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(15),
-            child: Ink(
-              height: 48,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFF8520), Color(0xFFF26718)],
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                ),
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.28),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: _kOrange.withValues(alpha: 0.2),
-                    blurRadius: 12,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: Center(
-                child: Text(
-                  cta,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -1388,7 +1484,7 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
           height: 20,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [_kOrange,_kOrange ],
+              colors: [_kOrange, _kOrange],
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
@@ -1407,76 +1503,75 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
 
   Widget _buildSectionTitleLangue(String title, String subtitle) {
     return Obx(() {
-      final enrolledLanguageIds = progressCtrl.progressList
-        .map((entry) => entry.language.id)
-        .toSet();
+      final enrolledLanguageIds =
+          progressCtrl.progressList.map((entry) => entry.language.id).toSet();
       final allLanguagesSelected = _languagesCtrl.allLanguages.isNotEmpty &&
-        _languagesCtrl.allLanguages
-          .every((language) => enrolledLanguageIds.contains(language.id));
+          _languagesCtrl.allLanguages
+              .every((language) => enrolledLanguageIds.contains(language.id));
       final actionLabel = allLanguagesSelected ? 'Voir tout' : subtitle;
 
       return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 4,
-                  height: 20,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [_kOrange, _kOrange],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                    ),
-                    borderRadius: BorderRadius.circular(4),
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 4,
+                height: 20,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [_kOrange, _kOrange],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
                   ),
-                ),
-                const SizedBox(width: 10),
-                Text(title,
-                    style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary(_ctx))),
-              ],
-            ),
-            if (controller.user.value?.accountType != 'sub_account_learner')
-              GestureDetector(
-                onTap: allLanguagesSelected
-                    ? _showAllLanguagesSheet
-                    : _showAddLanguageSheet,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: AppColors.cardAlt(_ctx),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        actionLabel,
-                        style: const TextStyle(
-                          color: _kOrange,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        allLanguagesSelected
-                            ? Icons.chevron_right_rounded
-                            : Icons.add_rounded,
-                        color: _kOrange,
-                        size: 15,
-                      ),
-                    ],
-                  ),
+                  borderRadius: BorderRadius.circular(4),
                 ),
               ),
-          ],
-        );
+              const SizedBox(width: 10),
+              Text(title,
+                  style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary(_ctx))),
+            ],
+          ),
+          if (controller.user.value?.accountType != 'sub_account_learner')
+            GestureDetector(
+              onTap: allLanguagesSelected
+                  ? _showAllLanguagesSheet
+                  : _showAddLanguageSheet,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: AppColors.cardAlt(_ctx),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      actionLabel,
+                      style: const TextStyle(
+                        color: _kOrange,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      allLanguagesSelected
+                          ? Icons.chevron_right_rounded
+                          : Icons.add_rounded,
+                      color: _kOrange,
+                      size: 15,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
     });
   }
 
@@ -1654,8 +1749,8 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
             _loadProgressSafe();
           },
           child: const Text('Réessayer',
-              style: TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.w700)),
+              style:
+                  TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
         ),
       );
       return null;
@@ -1679,8 +1774,6 @@ class _AcceuilleSreenState extends State<AcceuilleSreen>
     return entries[_currentLangPage.value.clamp(0, entries.length - 1)];
   }
 }
-
-
 
 // ─── Add Language Bottom Sheet ───────────────────────────────────────────────
 
@@ -1773,8 +1866,8 @@ class _AddLanguageSheetState extends State<_AddLanguageSheet> {
             return const Center(
               child: Padding(
                 padding: EdgeInsets.all(32),
-                child: CircularProgressIndicator(
-                    color: _kGreen, strokeWidth: 2.5),
+                child:
+                    CircularProgressIndicator(color: _kGreen, strokeWidth: 2.5),
               ),
             );
           }
@@ -1789,8 +1882,7 @@ class _AddLanguageSheetState extends State<_AddLanguageSheet> {
                     const SizedBox(height: 10),
                     Text(
                       "Aucune langue disponible",
-                      style: TextStyle(
-                          color: Colors.grey[500], fontSize: 14),
+                      style: TextStyle(color: Colors.grey[500], fontSize: 14),
                     ),
                   ],
                 ),
@@ -1901,8 +1993,7 @@ class _AddLanguageSheetState extends State<_AddLanguageSheet> {
                               else if (lang.description.isNotEmpty)
                                 Text(lang.description,
                                     style: TextStyle(
-                                        fontSize: 12,
-                                        color: Colors.grey[500]),
+                                        fontSize: 12, color: Colors.grey[500]),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis),
                             ],
@@ -1972,7 +2063,9 @@ class _AddLanguageSheetState extends State<_AddLanguageSheet> {
                       ),
                       Text(
                         widget.langCtrl.selectedLanguage.value?.name ?? '',
-                        style: TextStyle(fontSize: 13, color: AppColors.textSecondary(context)),
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary(context)),
                       ),
                     ],
                   )),
@@ -1985,8 +2078,8 @@ class _AddLanguageSheetState extends State<_AddLanguageSheet> {
             return const Center(
               child: Padding(
                 padding: EdgeInsets.all(32),
-                child: CircularProgressIndicator(
-                    color: _kGreen, strokeWidth: 2.5),
+                child:
+                    CircularProgressIndicator(color: _kGreen, strokeWidth: 2.5),
               ),
             );
           }
@@ -2034,8 +2127,7 @@ class _AddLanguageSheetState extends State<_AddLanguageSheet> {
                           : sel is Map
                               ? sel['id']?.toString() ?? ''
                               : sel?.id?.toString() ?? '';
-                      final isSelected =
-                          selId == levelId && levelId.isNotEmpty;
+                      final isSelected = selId == levelId && levelId.isNotEmpty;
                       return GestureDetector(
                         onTap: () =>
                             widget.langCtrl.selectedLevel.value = level,
@@ -2049,17 +2141,15 @@ class _AddLanguageSheetState extends State<_AddLanguageSheet> {
                                 : AppColors.card(context),
                             borderRadius: BorderRadius.circular(18),
                             border: Border.all(
-                              color: isSelected
-                                  ? _kGreen
-                                  : Colors.transparent,
+                              color: isSelected ? _kGreen : Colors.transparent,
                               width: 2,
                             ),
                             boxShadow: isSelected
                                 ? []
                                 : [
                                     BoxShadow(
-                                      color: Colors.black
-                                          .withValues(alpha: 0.05),
+                                      color:
+                                          Colors.black.withValues(alpha: 0.05),
                                       blurRadius: 8,
                                       offset: const Offset(0, 3),
                                     ),
@@ -2128,7 +2218,9 @@ class _AddLanguageSheetState extends State<_AddLanguageSheet> {
                               widget.langCtrl.selectedLevel.value == null
                           ? null
                           : () async {
-                              final langId = widget.langCtrl.selectedLanguage.value?.id ?? '';
+                              final langId =
+                                  widget.langCtrl.selectedLanguage.value?.id ??
+                                      '';
                               final ok = await widget.langCtrl
                                   .addLanguageLevelToList();
                               if (ok && mounted) {

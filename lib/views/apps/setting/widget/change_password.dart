@@ -79,7 +79,7 @@ class ChangePasswordPage extends StatelessWidget {
                     error: ctrl.confirmPasswordError.value,
                   ),
                   const SizedBox(height: 16),
-                  _buildPasswordTips(context),
+                  // _buildPasswordTips(context),
                   const SizedBox(height: 28),
                   _buildSubmitButton(ctrl),
                 ],
@@ -224,54 +224,54 @@ class ChangePasswordPage extends StatelessWidget {
 
   // ── Password Tips ─────────────────────────────────────────────────────────
 
-  Widget _buildPasswordTips(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-              color: AppColors.shadow(context),
-              blurRadius: 10,
-              offset: const Offset(0, 3)),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 3, height: 13,
-                decoration: BoxDecoration(
-                    color: _kOrange, borderRadius: BorderRadius.circular(2)),
-              ),
-              const SizedBox(width: 7),
-              Text(
-                'CONSEILS',
-                style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textSecondary(context),
-                    letterSpacing: 0.8),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8, runSpacing: 8,
-            children: [
-              _tip(context, Icons.tag_rounded, '6 caractères min.'),
-              _tip(context, Icons.abc_rounded, 'Majuscule + minuscule'),
-              _tip(context, Icons.pin_rounded, 'Au moins 1 chiffre'),
-              _tip(context, Icons.star_outline_rounded, 'Symbole recommandé'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+  // Widget _buildPasswordTips(BuildContext context) {
+  //   // return Container(
+  //   //   padding: const EdgeInsets.all(14),
+  //   //   decoration: BoxDecoration(
+  //   //     color: AppColors.card(context),
+  //   //     borderRadius: BorderRadius.circular(16),
+  //   //     boxShadow: [
+  //   //       BoxShadow(
+  //   //           color: AppColors.shadow(context),
+  //   //           blurRadius: 10,
+  //   //           offset: const Offset(0, 3)),
+  //   //     ],
+  //   //   ),
+  //   //   // child: Column(
+  //   //   //   crossAxisAlignment: CrossAxisAlignment.start,
+  //   //   //   children: [
+  //   //   //     Row(
+  //   //   //       children: [
+  //   //   //         Container(
+  //   //   //           width: 3, height: 13,
+  //   //   //           decoration: BoxDecoration(
+  //   //   //               color: _kOrange, borderRadius: BorderRadius.circular(2)),
+  //   //   //         ),
+  //   //   //         const SizedBox(width: 7),
+  //   //   //         // Text(
+  //   //   //         //   'CONSEILS',
+  //   //   //         //   style: TextStyle(
+  //   //   //         //       fontSize: 10,
+  //   //   //         //       fontWeight: FontWeight.w800,
+  //   //   //         //       color: AppColors.textSecondary(context),
+  //   //   //         //       letterSpacing: 0.8),
+  //   //   //         // ),
+  //   //   //       ],
+  //   //   //     ),
+  //   //   //     const SizedBox(height: 10),
+  //   //   //     // Wrap(
+  //   //   //     //   spacing: 8, runSpacing: 8,
+  //   //   //     //   children: [
+  //   //   //     //     _tip(context, Icons.tag_rounded, '6 caractères min.'),
+  //   //   //     //     _tip(context, Icons.abc_rounded, 'Majuscule + minuscule'),
+  //   //   //     //     _tip(context, Icons.pin_rounded, 'Au moins 1 chiffre'),
+  //   //   //     //     _tip(context, Icons.star_outline_rounded, 'Symbole recommandé'),
+  //   //   //     //   ],
+  //   //   //     // ),
+  //   //   //   ],
+  //   //   // ),
+  //   // );
+  // }
 
   Widget _tip(BuildContext context, IconData icon, String label) {
     return Container(

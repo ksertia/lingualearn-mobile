@@ -1,4 +1,4 @@
-﻿import 'package:tibi/controller/apps/settings/settings_controller.dart';
+import 'package:tibi/controller/apps/settings/settings_controller.dart';
 import 'package:tibi/helpers/constant/images.dart';
 import 'package:tibi/helpers/storage/local_storage.dart';
 import 'package:tibi/helpers/theme/app_colors.dart';
@@ -8,6 +8,8 @@ import 'package:tibi/views/apps/setting/widget/contact_support.dart';
 import 'package:tibi/views/apps/setting/widget/help.dart';
 import 'package:tibi/views/apps/setting/widget/logout_bottom_sheet.dart';
 import 'package:tibi/views/apps/setting/widget/abonnement/subsciption_plan.dart';
+import 'package:tibi/views/apps/profile/edit_profile.dart';
+import 'package:tibi/views/apps/setting/connected_devices_page.dart';
 import 'package:tibi/views/ui/apploader.dart';
 import 'package:tibi/widgets/bottom_bar/navigation_provider.dart';
 import 'package:flutter/cupertino.dart';
@@ -15,10 +17,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 
-const Color _kGreen      = Color(0xFF188329);
-const Color _kOrange     = Color(0xFFF27F22);
+const Color _kGreen = Color(0xFF188329);
+const Color _kOrange = Color(0xFFF27F22);
 const Color _kOrangeDark = Color(0xFFD9620F);
-
 
 class SettingScreen extends StatefulWidget {
   const SettingScreen({super.key});
@@ -127,15 +128,28 @@ class _SettingScreenState extends State<SettingScreen>
                           const SizedBox(height: 10),
                           _buildCard(cardBg, [
                             _buildItem(
-                              icon: Icons.lock_rounded,
-                              iconBg: const Color(0xFFFFE4E4),
-                              iconColor: const Color(0xFFEF4444),
-                              title: 'Changer le mot de passe',
+                              icon: Icons.devices_rounded,
+                              iconBg: const Color(0xFFE0F2FE),
+                              iconColor: const Color(0xFF0EA5E9),
+                              title: 'Appareils connectés',
                               textColor: textPrimary,
                               dividerColor: dividerColor,
-                              showDivider: false,
-                              onTap: () => Get.toNamed('/change_password'),
+                              showDivider: !isSub,
+                              onTap: () =>
+                                  Get.to(() => const ConnectedDevicesPage()),
                             ),
+                            if (!isSub)
+                              _buildItem(
+                                icon: Icons.lock_rounded,
+                                iconBg: const Color(0xFFFFE4E4),
+                                iconColor: const Color(0xFFEF4444),
+                                title: 'Changer le mot de passe',
+                                textColor: textPrimary,
+                                dividerColor: dividerColor,
+                                showDivider: false,
+                                onTap: () =>
+                                    Get.toNamed('/change_password'),
+                              ),
                           ]),
 
                           const SizedBox(height: 24),
@@ -165,13 +179,24 @@ class _SettingScreenState extends State<SettingScreen>
                               onTap: () =>
                                   Get.to(() => const ContactSupportPage()),
                             ),
-                            
                           ]),
 
                           const SizedBox(height: 24),
 
                           // ── Déconnexion ────────────────────────────────
-                          _buildLogoutButton(),
+                          Row(
+                            children: [
+                              Expanded(child: _buildLogoutButton()),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: controller
+                                            .user.value?.deletionRequestedAt !=
+                                        null
+                                    ? _buildCancelAccountDeletionButton()
+                                    : _buildDeleteAccountButton(),
+                              ),
+                            ],
+                          ),
 
                           const SizedBox(height: 20),
                           Center(
@@ -208,6 +233,16 @@ class _SettingScreenState extends State<SettingScreen>
     );
   }
 
+  Future<void> _openProfileEditor() async {
+    await Get.to(
+      () => ProfileDetails(
+        returnToPreviousScreen: true,
+        initialUser: controller.user.value,
+      ),
+    );
+    await controller.fetchUserProfile();
+  }
+
   // ── Header ──────────────────────────────────────────────────────────────────
 
   Widget _buildHeader(dynamic user, bool isSub) {
@@ -220,9 +255,8 @@ class _SettingScreenState extends State<SettingScreen>
       final savedName = LocalStorage.getUserName();
       final hasFreshName =
           profileName.isNotEmpty && profileName != (user.username ?? '');
-      final hasSavedName = savedName != null &&
-          savedName.isNotEmpty &&
-          savedName != 'Apprenant';
+      final hasSavedName =
+          savedName != null && savedName.isNotEmpty && savedName != 'Apprenant';
       if (hasFreshName) {
         name = profileName;
       } else if (hasSavedName) {
@@ -255,7 +289,10 @@ class _SettingScreenState extends State<SettingScreen>
             Positioned(top: 40, left: -40, child: _headerBlob(80, 0.06)),
             Padding(
               padding: EdgeInsets.fromLTRB(
-                20, MediaQuery.of(context).padding.top + 10, 20, 22,
+                20,
+                MediaQuery.of(context).padding.top + 10,
+                20,
+                22,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -292,7 +329,8 @@ class _SettingScreenState extends State<SettingScreen>
   Widget _buildBackButton() {
     return GestureDetector(
       onTap: () {
-        final inTabs = context.findAncestorWidgetOfExactType<IndexedStack>() != null;
+        final inTabs =
+            context.findAncestorWidgetOfExactType<IndexedStack>() != null;
         if (inTabs) {
           context.read<NavigationProvider>().goToDashboard();
         } else {
@@ -305,7 +343,8 @@ class _SettingScreenState extends State<SettingScreen>
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.18),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 1),
+          border:
+              Border.all(color: Colors.white.withValues(alpha: 0.25), width: 1),
         ),
         child: const Icon(Icons.arrow_back_ios_new_rounded,
             color: Colors.white, size: 17),
@@ -332,7 +371,8 @@ class _SettingScreenState extends State<SettingScreen>
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.28), width: 1.2),
+        border:
+            Border.all(color: Colors.white.withValues(alpha: 0.28), width: 1.2),
       ),
       child: Row(
         children: [
@@ -385,7 +425,8 @@ class _SettingScreenState extends State<SettingScreen>
                 ],
                 const SizedBox(height: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
@@ -394,7 +435,9 @@ class _SettingScreenState extends State<SettingScreen>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        isSub ? Icons.person_outline_rounded : Icons.school_rounded,
+                        isSub
+                            ? Icons.person_outline_rounded
+                            : Icons.school_rounded,
                         color: _kOrangeDark,
                         size: 12,
                       ),
@@ -411,6 +454,24 @@ class _SettingScreenState extends State<SettingScreen>
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.18),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+            ),
+            child: IconButton(
+              tooltip: 'Modifier mon profil',
+              onPressed: _openProfileEditor,
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.edit_rounded),
+              color: Colors.white,
+              iconSize: 18,
             ),
           ),
         ],
@@ -568,8 +629,7 @@ class _SettingScreenState extends State<SettingScreen>
           onTap: onTap,
           borderRadius: BorderRadius.circular(20),
           child: Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
             child: Row(
               children: [
                 Container(
@@ -642,8 +702,7 @@ class _SettingScreenState extends State<SettingScreen>
           onTap: () => Get.toNamed('/selectLanguageScreen'),
           borderRadius: BorderRadius.circular(20),
           child: Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
             child: Row(
               children: [
                 Container(
@@ -667,8 +726,8 @@ class _SettingScreenState extends State<SettingScreen>
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: _kOrange.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(20),
@@ -725,9 +784,7 @@ class _SettingScreenState extends State<SettingScreen>
             child: Text(
               'Mode sombre',
               style: TextStyle(
-                  color: textColor,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600),
+                  color: textColor, fontSize: 15, fontWeight: FontWeight.w600),
             ),
           ),
           Transform.scale(
@@ -737,8 +794,7 @@ class _SettingScreenState extends State<SettingScreen>
               activeTrackColor: _kOrange,
               onChanged: (val) {
                 LocalStorage.setTheme(val ? 'Dark' : 'Light');
-                Provider.of<AppNotifier>(context, listen: false)
-                    .changeTheme();
+                Provider.of<AppNotifier>(context, listen: false).changeTheme();
               },
             ),
           ),
@@ -750,37 +806,298 @@ class _SettingScreenState extends State<SettingScreen>
   // ── Logout button (standalone) ─────────────────────────────────────────────
 
   Widget _buildLogoutButton() {
-    return GestureDetector(
-      onTap: controller.isLoading.value
-          ? null
-          : () => _handleLogout(context),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 15),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFE4E4),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-              color: const Color(0xFFEF4444).withValues(alpha: 0.20),
-              width: 1.5),
+    final textColor = AppColors.textPrimary(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: controller.isLoading.value ? null : () => _handleLogout(context),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+          decoration: BoxDecoration(
+            color: AppColors.card(context),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border(context)),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.logout_rounded,
+                  color: AppColors.textSecondary(context), size: 20),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Se déconnecter',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 14,
+                    height: 1.15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-        child: const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+      ),
+    );
+  }
+
+  Widget _buildDeleteAccountButton() {
+    final isDark = AppColors.isDark(context);
+    final dangerColor =
+        isDark ? const Color(0xFFFDA4AF) : const Color(0xFFBE123C);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: controller.isDeletingAccount.value
+            ? null
+            : () => _handleDeleteAccountRequest(context),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF4C1D2C) : const Color(0xFFFFE7EB),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: dangerColor.withValues(alpha: 0.32),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (controller.isDeletingAccount.value)
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: dangerColor,
+                  ),
+                )
+              else
+                Icon(Icons.delete_outline_rounded,
+                    color: dangerColor, size: 20),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  controller.isDeletingAccount.value
+                      ? 'Suppression...'
+                      : 'Supprimer mon compte',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: dangerColor,
+                    fontSize: 14,
+                    height: 1.15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCancelAccountDeletionButton() {
+    final isDark = AppColors.isDark(context);
+    const actionColor = Color(0xFF188329);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: controller.isCancelingDeletion.value
+            ? null
+            : _handleCancelAccountDeletion,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF153A28) : const Color(0xFFE8F5E9),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: actionColor.withValues(alpha: 0.28)),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (controller.isCancelingDeletion.value)
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: actionColor,
+                  ),
+                )
+              else
+                const Icon(Icons.restore_rounded, color: actionColor, size: 20),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  controller.isCancelingDeletion.value
+                      ? 'Annulation...'
+                      : 'Annuler la suppression',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: actionColor,
+                    fontSize: 14,
+                    height: 1.15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handleDeleteAccountRequest(BuildContext context) async {
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Container(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          24,
+          20,
+          MediaQuery.of(sheetContext).padding.bottom + 20,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.card(sheetContext),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(Icons.logout_rounded, color: Color(0xFFEF4444), size: 20),
-            SizedBox(width: 10),
             Text(
-              'Se déconnecter',
+              'Programmer la suppression du compte ?',
               style: TextStyle(
-                color: Color(0xFFEF4444),
-                fontSize: 15,
+                color: AppColors.textPrimary(sheetContext),
+                fontSize: 18,
                 fontWeight: FontWeight.w700,
               ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'La demande sera enregistrée maintenant. Ton compte restera '
+              'actif et tu pourras continuer à l’utiliser ou annuler la '
+              'demande pendant 30 jours. Après ce délai, la suppression sera '
+              'définitive et les données personnelles seront anonymisées.',
+              style: TextStyle(
+                color: AppColors.textSecondary(sheetContext),
+                fontSize: 14,
+              ),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(false),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF6B7280),
+                      side: const BorderSide(color: Color(0xFFD1D5DB)),
+                    ),
+                    child: const Text('Non'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(true),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFE11D48),
+                      foregroundColor: Colors.white,
+                    ),
+                    child: const Text('Oui, programmer'),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
       ),
     );
+    if (confirmed != true) return;
+    await controller.onDeleteAccount();
+  }
+
+  Future<void> _handleCancelAccountDeletion() async {
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Container(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          24,
+          20,
+          MediaQuery.of(sheetContext).padding.bottom + 20,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.card(sheetContext),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Annuler la suppression du compte ?',
+              style: TextStyle(
+                color: AppColors.textPrimary(sheetContext),
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'La demande sera annulée et ton compte restera actif.',
+              style: TextStyle(
+                color: AppColors.textSecondary(sheetContext),
+                fontSize: 14,
+              ),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(false),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF6B7280),
+                      side: const BorderSide(color: Color(0xFFD1D5DB)),
+                    ),
+                    child: const Text('Non'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(true),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF188329),
+                      foregroundColor: Colors.white,
+                    ),
+                    child: const Text('Oui, annuler'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+    await controller.onCancelAccountDeletion();
   }
 
   // ── Logout handler ─────────────────────────────────────────────────────────
@@ -800,11 +1117,16 @@ class _SettingScreenState extends State<SettingScreen>
 
   String _getCurrentLanguageName() {
     switch (controller.selectedLanguageIndex.value) {
-      case 0: return 'Français';
-      case 1: return 'Anglais';
-      case 2: return 'Mooré';
-      case 3: return 'Dioula';
-      default: return 'Français';
+      case 0:
+        return 'Français';
+      case 1:
+        return 'Anglais';
+      case 2:
+        return 'Mooré';
+      case 3:
+        return 'Dioula';
+      default:
+        return 'Français';
     }
   }
 }

@@ -6,7 +6,8 @@
 int _parsePercentage(dynamic value) {
   if (value == null) return 0;
   if (value is num) return value.round();
-  if (value is String) return int.tryParse(value) ?? double.tryParse(value)?.round() ?? 0;
+  if (value is String)
+    return int.tryParse(value) ?? double.tryParse(value)?.round() ?? 0;
   if (value is Map) {
     final digits = value['d'];
     if (digits is List && digits.isNotEmpty) {
@@ -80,6 +81,7 @@ class UserModel {
   final String? parentId;
   final String? selectedLanguageId;
   final String? selectedLevelId;
+  final DateTime? deletionRequestedAt;
 
   // Progression courante — repli utilisé quand /users/my-progress ne
   // renvoie encore rien pour ce compte (ex: langue sélectionnée mais pas
@@ -101,6 +103,7 @@ class UserModel {
     this.parentId,
     this.selectedLanguageId,
     this.selectedLevelId,
+    this.deletionRequestedAt,
     this.currentLanguageId,
     this.currentLanguageName,
     this.currentLanguageCode,
@@ -109,20 +112,29 @@ class UserModel {
   });
 
   UserModel copyWith({
+    String? firstName,
+    String? lastName,
+    String? email,
+    String? phone,
     String? selectedLanguageId,
     String? selectedLevelId,
+    DateTime? deletionRequestedAt,
+    bool clearDeletionRequestedAt = false,
   }) {
     return UserModel(
       id: id,
-      firstName: firstName,
-      lastName: lastName,
-      email: email,
-      phone: phone,
+      firstName: firstName ?? this.firstName,
+      lastName: lastName ?? this.lastName,
+      email: email ?? this.email,
+      phone: phone ?? this.phone,
       username: username,
       accountType: accountType,
       parentId: parentId,
       selectedLanguageId: selectedLanguageId ?? this.selectedLanguageId,
       selectedLevelId: selectedLevelId ?? this.selectedLevelId,
+      deletionRequestedAt: clearDeletionRequestedAt
+          ? null
+          : deletionRequestedAt ?? this.deletionRequestedAt,
       currentLanguageId: currentLanguageId,
       currentLanguageName: currentLanguageName,
       currentLanguageCode: currentLanguageCode,
@@ -135,27 +147,50 @@ class UserModel {
     // Les données utilisateur sont dans json['user'], mais currentLanguage/
     // currentLanguageProgress/currentState sont des champs frères de "user"
     // (pas nichés dedans) sur la réponse de /auth/profile et de login.
-    final userData = json['user'] ?? json;
-    final profileData = userData['profile'] ?? {};
+    final userData = json['user'] is Map
+        ? Map<String, dynamic>.from(json['user'] as Map)
+        : json;
+    final nestedProfile = userData['profile'] ?? json['profile'];
+    final profileData = nestedProfile is Map
+        ? Map<String, dynamic>.from(nestedProfile)
+        : <String, dynamic>{};
 
-    final String? selectedLanguageId = userData['selectedLanguageId']?.toString();
+    final String? selectedLanguageId =
+        userData['selectedLanguageId']?.toString();
     final String? selectedLevelId = userData['selectedLevelId']?.toString();
 
     final currentLanguageJson = json['currentLanguage'];
     final currentLanguageProgressJson = json['currentLanguageProgress'];
     final currentStateJson = json['currentState'];
+    final firstName = profileData['firstName'] ??
+        profileData['first_name'] ??
+        userData['firstName'] ??
+        userData['first_name'] ??
+        json['firstName'] ??
+        json['first_name'];
+    final lastName = profileData['lastName'] ??
+        profileData['last_name'] ??
+        userData['lastName'] ??
+        userData['last_name'] ??
+        json['lastName'] ??
+        json['last_name'];
 
     return UserModel(
       id: userData['id']?.toString() ?? "",
-      firstName: profileData['firstName'] ?? userData['firstName'] ?? "",
-      lastName: profileData['lastName'] ?? userData['lastName'] ?? "",
-      email: userData['email'] ?? "",
-      phone: userData['phone'] ?? "",
+      firstName: firstName?.toString() ?? "",
+      lastName: lastName?.toString() ?? "",
+      email: userData['email']?.toString() ?? json['email']?.toString() ?? "",
+      phone: userData['phone']?.toString() ?? json['phone']?.toString() ?? "",
       username: userData['username'],
       accountType: userData['accountType'] ?? "learner",
       parentId: userData['parentId']?.toString(),
       selectedLanguageId: selectedLanguageId,
       selectedLevelId: selectedLevelId,
+      deletionRequestedAt: _parseDateTime(
+        userData['deletionRequestedAt'] ??
+            json['deletionRequestedAt'] ??
+            profileData['deletionRequestedAt'],
+      ),
       currentLanguageId: currentLanguageJson is Map
           ? currentLanguageJson['id']?.toString()
           : null,
@@ -187,6 +222,13 @@ class UserModel {
       'parentId': parentId,
       'selectedLanguageId': selectedLanguageId,
       'selectedLevelId': selectedLevelId,
+      'deletionRequestedAt': deletionRequestedAt?.toIso8601String(),
     };
   }
+}
+
+DateTime? _parseDateTime(dynamic value) {
+  if (value is DateTime) return value;
+  if (value is String) return DateTime.tryParse(value);
+  return null;
 }

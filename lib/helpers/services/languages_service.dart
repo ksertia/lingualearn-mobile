@@ -1,33 +1,12 @@
-﻿import 'package:dio/dio.dart';
-import 'package:tibi/helpers/constant/app_constant.dart';
+import 'package:dio/dio.dart';
+import 'package:tibi/controller/apps/session_controller.dart';
 import 'package:tibi/models/language_model.dart';
 import 'package:tibi/models/level_model.dart';
 import 'package:tibi/models/child_progress_models.dart';
 import 'package:get/get.dart';
-import 'package:pretty_dio_logger/pretty_dio_logger.dart';
 
 class LanguagesService {
-  static final Dio dio = Dio(
-    BaseOptions(
-      baseUrl: AppConstant.baseURl,
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 10),
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-    ),
-  )..interceptors.add(
-      PrettyDioLogger(
-        requestHeader: true,
-        requestBody: true,
-        responseHeader: false,
-        responseBody: true,
-        error: true,
-        compact: true,
-        maxWidth: 90,
-      ),
-    );
+  static Dio get _dio => Get.find<SessionController>().dio;
 
   static Future<List<LanguageModel>?> getLanguages({
     String? token,
@@ -35,11 +14,12 @@ class LanguagesService {
     try {
       final options = Options(
         headers: {
-          if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+          if (token != null && token.isNotEmpty)
+            'Authorization': 'Bearer $token',
         },
       );
 
-      final response = await dio.get(
+      final response = await _dio.get(
         '/languages',
         options: options,
       );
@@ -53,7 +33,8 @@ class LanguagesService {
           if (list is List) {
             return list
                 .whereType<Map>()
-                .map((e) => LanguageModel.fromJson(Map<String, dynamic>.from(e)))
+                .map(
+                    (e) => LanguageModel.fromJson(Map<String, dynamic>.from(e)))
                 .toList();
           }
         }
@@ -81,11 +62,12 @@ class LanguagesService {
     try {
       final options = Options(
         headers: {
-          if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+          if (token != null && token.isNotEmpty)
+            'Authorization': 'Bearer $token',
         },
       );
 
-      final response = await dio.get(
+      final response = await _dio.get(
         '/languages/$languageId/levels',
         options: options,
       );
@@ -125,11 +107,12 @@ class LanguagesService {
     try {
       final options = Options(
         headers: {
-          if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+          if (token != null && token.isNotEmpty)
+            'Authorization': 'Bearer $token',
         },
       );
 
-      final response = await dio.get(
+      final response = await _dio.get(
         '/languages/children/$childId/progress',
         options: options,
       );
@@ -165,24 +148,20 @@ class LanguagesService {
     try {
       final options = Options(
         headers: {
-          if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+          if (token != null && token.isNotEmpty)
+            'Authorization': 'Bearer $token',
         },
       );
 
-      final response = await dio.post(
+      final response = await _dio.post(
         '/languages/children/$childId/languages/$languageId/levels/$levelId/assign',
-        data: {
-          'childId': childId,
-          'languageId': languageId,
-          'levelId': levelId,
-        },
         options: options,
       );
 
       return (response.statusCode == 200 || response.statusCode == 201);
     } on DioException catch (e) {
       _handleDioError(e, 'AssignLanguageLevel');
-      return false;
+      rethrow;
     } catch (_) {
       return false;
     }
@@ -196,23 +175,47 @@ class LanguagesService {
     try {
       final options = Options(
         headers: {
-          if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+          if (token != null && token.isNotEmpty)
+            'Authorization': 'Bearer $token',
         },
       );
 
-      final response = await dio.post(
+      final response = await _dio.post(
         '/languages/children/$childId/languages/$languageId/assign',
-        data: {
-          'childId': childId,
-          'languageId': languageId,
-        },
         options: options,
       );
 
       return (response.statusCode == 200 || response.statusCode == 201);
     } on DioException catch (e) {
       _handleDioError(e, 'AssignLanguageToChild');
+      rethrow;
+    } catch (_) {
       return false;
+    }
+  }
+
+  static Future<bool> unassignLanguageFromChild({
+    required String childId,
+    required String languageId,
+    String? token,
+  }) async {
+    try {
+      final options = Options(
+        headers: {
+          if (token != null && token.isNotEmpty)
+            'Authorization': 'Bearer $token',
+        },
+      );
+
+      final response = await _dio.delete(
+        '/languages/children/$childId/languages/$languageId/unassign',
+        options: options,
+      );
+
+      return response.statusCode == 200;
+    } on DioException catch (e) {
+      _handleDioError(e, 'UnassignLanguageFromChild');
+      rethrow;
     } catch (_) {
       return false;
     }
