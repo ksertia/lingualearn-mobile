@@ -199,4 +199,9 @@ class AppConstant {
 
   static const String swapStations = 'swap-stations';
   static const String swapProcess = 'swap-process';
+
+  ///swap-process
+static const String bugoraAppKey = 'bh_QYzX_UhyUIQdbXY08k6ziqnFnIVhAj3Yuyxj0_r2UIA';
+static const String bugoraApiUrl = 'https://app.bugora.fr';
+static const String bugoraEnvironment = 'recette';
 }

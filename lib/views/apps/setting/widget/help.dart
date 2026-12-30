@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tibi/helpers/theme/app_colors.dart';
+import 'package:tibi/views/ui/bugora.dart';
 
-const Color _kOrange     = Color(0xFFF27F22);
-const Color _hPurple  = Color(0xFF7C3AED);
-const Color _hBlue    = Color(0xFF0EA5E9);
-const Color _hGreen   = Color(0xFF10B981);
+const Color _kOrange = Color(0xFFF27F22);
+const Color _hPurple = Color(0xFF7C3AED);
+const Color _hBlue = Color(0xFF0EA5E9);
+const Color _hGreen = Color(0xFF10B981);
 
 class HelpPage extends StatefulWidget {
   const HelpPage({super.key});
@@ -20,12 +21,21 @@ class _HelpPageState extends State<HelpPage> {
   final _searchCtrl = TextEditingController();
 
   static const _categories = [
-    _HelpCategory(label: 'Tout',          icon: Icons.apps_rounded,               color: _kOrange),
-    _HelpCategory(label: 'Démarrage',     icon: Icons.rocket_launch_rounded,       color: _hPurple),
-    _HelpCategory(label: 'Apprentissage', icon: Icons.menu_book_rounded,           color: _hBlue),
-    _HelpCategory(label: 'Abonnement',    icon: Icons.workspace_premium_rounded,   color: _kOrange),
-    _HelpCategory(label: 'Compte',        icon: Icons.manage_accounts_rounded,     color: _hGreen),
-    _HelpCategory(label: 'Technique',     icon: Icons.build_circle_rounded,        color: Color(0xFFF59E0B)),
+    _HelpCategory(label: 'Tout', icon: Icons.apps_rounded, color: _kOrange),
+    _HelpCategory(
+        label: 'Démarrage', icon: Icons.rocket_launch_rounded, color: _hPurple),
+    _HelpCategory(
+        label: 'Apprentissage', icon: Icons.menu_book_rounded, color: _hBlue),
+    _HelpCategory(
+        label: 'Abonnement',
+        icon: Icons.workspace_premium_rounded,
+        color: _kOrange),
+    _HelpCategory(
+        label: 'Compte', icon: Icons.manage_accounts_rounded, color: _hGreen),
+    _HelpCategory(
+        label: 'Technique',
+        icon: Icons.build_circle_rounded,
+        color: Color(0xFFF59E0B)),
   ];
 
   static const _faqs = <_FaqItem>[
@@ -184,6 +194,7 @@ class _HelpPageState extends State<HelpPage> {
             _buildSearchBar(),
             _buildCategoryRow(),
             Expanded(child: _buildFaqList()),
+            BugoraButton(),
           ],
         ),
       ),
@@ -272,9 +283,10 @@ class _HelpPageState extends State<HelpPage> {
         style: TextStyle(fontSize: 14, color: AppColors.textPrimary(context)),
         decoration: InputDecoration(
           hintText: 'Rechercher une question...',
-          hintStyle: TextStyle(fontSize: 14, color: AppColors.textHint(context)),
-          prefixIcon:
-              Icon(Icons.search_rounded, color: AppColors.textSecondary(context), size: 20),
+          hintStyle:
+              TextStyle(fontSize: 14, color: AppColors.textHint(context)),
+          prefixIcon: Icon(Icons.search_rounded,
+              color: AppColors.textSecondary(context), size: 20),
           suffixIcon: _searchQuery.isNotEmpty
               ? GestureDetector(
                   onTap: () {
@@ -332,9 +344,7 @@ class _HelpPageState extends State<HelpPage> {
                     Icon(
                       cat.icon,
                       size: 15,
-                      color: isSelected
-                          ? Colors.white
-                          : cat.color,
+                      color: isSelected ? Colors.white : cat.color,
                     ),
                     const SizedBox(width: 6),
                     Text(
@@ -378,7 +388,8 @@ class _HelpPageState extends State<HelpPage> {
             const SizedBox(height: 6),
             Text(
               'Essayez un autre mot-clé ou une autre catégorie.',
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary(context)),
+              style: TextStyle(
+                  fontSize: 13, color: AppColors.textSecondary(context)),
             ),
           ],
         ),
@@ -386,10 +397,9 @@ class _HelpPageState extends State<HelpPage> {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
-      itemCount: items.length + 1,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      itemCount: items.length,
       itemBuilder: (_, i) {
-        if (i == items.length) return _buildContactCard();
         return _buildFaqTile(items[i], i);
       },
     );
@@ -416,13 +426,12 @@ class _HelpPageState extends State<HelpPage> {
         ),
         child: ExpansionTile(
           tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          childrenPadding:
-              const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           expandedAlignment: Alignment.topLeft,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18)),
-          collapsedShape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          collapsedShape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           leading: Container(
             width: 36,
             height: 36,
@@ -465,150 +474,6 @@ class _HelpPageState extends State<HelpPage> {
       ),
     );
   }
-
-  // ─── Contact card ─────────────────────────────────────────────────────────
-
-  Widget _buildContactCard() {
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF1A1A2E), Color(0xFF16213E)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                      colors: [_kOrange, _kOrange],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(Icons.support_agent_rounded,
-                    color: Colors.white, size: 22),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "Vous n'avez pas trouvé ?",
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      "Notre équipe est là pour vous aider.",
-                      style: TextStyle(
-                          color: Colors.white60, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _buildContactBtn(
-                  icon: Icons.mail_outline_rounded,
-                  label: 'E-mail',
-                  onTap: () => Get.snackbar(
-                    'Support',
-                    'support@fasolingo.app',
-                    snackPosition: SnackPosition.BOTTOM,
-                    backgroundColor: Colors.black87,
-                    colorText: Colors.white,
-                    margin: const EdgeInsets.all(16),
-                    borderRadius: 16,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _buildContactBtn(
-                  icon: Icons.chat_rounded,
-                  label: 'Chat live',
-                  onTap: () => Get.snackbar(
-                    'Bientôt disponible',
-                    'Le chat en direct arrive prochainement.',
-                    snackPosition: SnackPosition.BOTTOM,
-                    backgroundColor: Colors.black87,
-                    colorText: Colors.white,
-                    margin: const EdgeInsets.all(16),
-                    borderRadius: 16,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Center(
-            child: Text(
-              'Disponible du lundi au vendredi · 8h–18h (GMT+0)',
-              style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.35),
-                  fontSize: 11),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildContactBtn({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-              color: Colors.white.withValues(alpha: 0.12)),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: Colors.white, size: 17),
-            const SizedBox(width: 7),
-            Text(
-              label,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 // ─── Data classes ─────────────────────────────────────────────────────────────
@@ -626,7 +491,5 @@ class _FaqItem {
   final String question;
   final String answer;
   const _FaqItem(
-      {required this.category,
-      required this.question,
-      required this.answer});
+      {required this.category, required this.question, required this.answer});
 }

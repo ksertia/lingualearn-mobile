@@ -1,5 +1,6 @@
 ﻿import 'dart:async';
 import 'dart:developer';
+import 'package:bugora_flutter/bugora_flutter.dart';
 import 'package:tibi/controller/apps/session_controller.dart';
 import 'package:tibi/routes.dart';
 import 'package:flutter/foundation.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:url_strategy/url_strategy.dart';
 import 'helpers/constant/app_constant.dart';
@@ -49,7 +51,6 @@ Future<void> main() async {
   AppStyle.init();
 
   // Logs de vérification
-  log("GetToken ${LocalStorage.getAuthToken()}");
   log("GetUserID ${LocalStorage.getUserID()}");
 
   // Gestion du thème au démarrage
@@ -76,6 +77,15 @@ Future<void> main() async {
 
   if (!kIsWeb) {
     LocalNotification().initialize();
+
+    // Bugora : signalement de problèmes
+    final PackageInfo packageInfo = await PackageInfo.fromPlatform();
+    Bugora.init(BugoraConfig(
+      key: AppConstant.bugoraAppKey,
+      environment: AppConstant.bugoraEnvironment,
+      baseUrl: AppConstant.bugoraApiUrl,
+      version: packageInfo.version,
+    ));
   }
 
   runApp(

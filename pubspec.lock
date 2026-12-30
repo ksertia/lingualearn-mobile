@@ -113,6 +113,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.2"
+  bugora_flutter:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: "sdk-v0.2.1"
+      resolved-ref: "460127d3b3b3738974013398c5cd6e7fefc70dcf"
+      url: "https://gitlab.com/bugora/bugora-flutter.git"
+    source: git
+    version: "0.2.1"
   cached_network_image:
     dependency: "direct main"
     description:
